@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { useIdentityStore } from '@/stores/identity';
-const identityStore = useIdentityStore();
+import { usePlayerStore } from '@/stores/player';
+const playerStore = usePlayerStore();
 </script>
 
 <template>
-    <div v-if="identityStore.player?.display_name" class="pseudonym-display">
+    <div v-if="playerStore.player?.display_name" class="pseudonym-display">
         <span class="avatar-icon">&#x1F464;</span>
-        <span class="name">{{ identityStore.player.display_name }}</span>
+        <span class="name">{{ playerStore.player.display_name }}</span>
     </div>
     <div v-else class="pseudonym-display loading">
         <span class="name">Loading...</span>

@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { useIdentityStor } from '@/stores/identity';
-const identityStore = useIdentityStore();
+import { usePlayerStor } from '@/stores/player';
+const playerStore = usePlayerStore();
 </script>
 
 <template>
-    <div v-if="identityStore.pin" class="pin-badge">
-        PIN: <span class="pin-code">{{ identityStore.pin }}</span>
+    <div v-if="playerStore.pin" class="pin-badge">
+        PIN: <span class="pin-code">{{ playerStore.pin }}</span>
     </div>
 </template>
 

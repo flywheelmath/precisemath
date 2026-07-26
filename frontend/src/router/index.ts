@@ -1,11 +1,12 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import type { RouteRecordRaw } from 'vue-router';
-import { useIdentityStore } from '@/stores/identity';
+import { usePlayerStore } from '@/stores/player';
 
 const routes: RouteRecordRaw[] = [
     {
         path: '/',
         component: () => import('@/views/DashboardView.vue'),
+        meta: { requiresPlayer: true },
     },
     {
         path: '/signin',
@@ -17,30 +18,31 @@ const routes: RouteRecordRaw[] = [
         path: '/password-reset',
         name: 'password-reset',
         component: () => import('@/views/auth/ChangePasswordView.vue'),
-        meta: { requiresIdentity: true },
+        meta: { requiresAuth: true },
     },
     {
         path: '/delete',
         name: 'delete',
         component: () => import('@/views/auth/DeleteAccountView.vue'),
-        meta: { requiresIdentity: true },
+        meta: { requiresAuth: true },
     },
     {
         path: '/session',
         name: 'session',
         component: () => import('@/views/engine/SessionView.vue'),
+        meta: { requiresPlayer: true },
     },
     {
         path: '/session/:category_slug/:skill_slug',
         name: 'session-arena',
 //        component: () => import('@features/session-engine/views/ArenaView.vue'),
-        meta: { requiresIdentity: true },
+        meta: { requiresPlayer: true },
     },
     {
         path: '/dashboard',
         name: 'performance-dashboard',
 //        component: () => import('@/features/analytics/views/DashboardView.vue'),
-        meta: { requiresAuth: true },
+        meta: { requiresPlayer: true },
     },
 ]
 
@@ -50,18 +52,11 @@ const router = createRouter({
 })
 
 router.beforeEach((to, from, next) => {
-    const identityStore = useIdentityStore();
+    const playerStore = usePlayerStore();
 
-    if (to.meta.requiresAuth && !identityStore.isAuthenticated) return next({ name: 'login' });
+    if (to.meta.requiresAuth && !playerStore.isAuthenticated) return next({ name: 'login' });
 
-    if (to.meta.requiresIdentity) {
-        if (!identityStore.isAuthenticated && !identityStore.hasGuestAccess) {
-            const fallbackUuid = crypto.randomUUID();
-            identityStore.setGuestToken(fallbackUuid);
-        }
-        return next();
-    }
-    if (to.meta.requiresGuest && identityStore.isAuthenticated) return next({ name: 'performance-dashboard' });
+    if (to.meta.requiresGuest && playerStore.isAuthenticated) return next({ name: 'performance-dashboard' });
 
     next();
 })

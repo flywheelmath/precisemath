@@ -3,13 +3,13 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { useIdentityStore } from './identity';
 import { authService } from '@/services/authService';
+import type { LoginResponse } from '@/services/authService';
 
 export const useAuthStore = defineStore('auth', () => {
-    const identityStore = useIdentityStore();
     const router = useRouter();
 
+    const userToken = ref<string | null>(localStorage.getItem('auth_token'));
     const isLoading = ref(false);
     const error = ref<string | null>(null);
 
@@ -17,68 +17,68 @@ export const useAuthStore = defineStore('auth', () => {
     const requiresConfirmation = ref(false);
     const pendingLinkToken = ref<string | null>(null);
 
+    let successCallback: (response: LoginResponse, identifier?: string) => void = () => {};
+
+    function setUserToken(token: string) {
+        userToken.value = token;
+        localStorage.setItem('auth_token', token);
+    };
+
+    function onAuthSuccess(callback: typeof successCallback) {
+        successCallback = callback;
+    };
+
+    function clearUserToken() {
+        userToken.value = null;
+        localStorage.removeItem('auth_token');
+    };
+
     function clearError() {
         error.value = null;
         requiresGoogleLink.value = false;
         pendingLinkToken.value = null;
-    }
+    };
 
     async function signInWithCredentials(identifierStr: string, passwordStr: string) {
         if (!identifierStr || !passwordStr) return;
         isLoading.value = true;
         clearError();
 
-        if (requiresConfirmation.value) {
-            try {
-                const response = await authService.signupWithCredentials(identifierStr, passwordStr);
-                identityStore.login(response.uuid, {
-                    id: response.uuid,
-                    is_guest: false,
-                    display_name: identifierStr,
-                    pin: response.uuid.slice(-4),
-                });
-                requiresConfirmation.value = false;
-                await router.push('/');
-                return;
-            }
-            catch (err: any) {
-                if (err.response?.status === 409) {
-                    requiresGoogleLink.value = true;
-                    pendingLinkToken.value = err.response.data.link_token;
-                    error.value = "This email uses Google Sign-In. Click 'Continue with Google to link your password.";
-                }
-                else {
-                    const apiError = err.response?.data?.error || err.response?.data?.detail;
-                    error.value = Array.isArray(apiError) ? apiError[0] : (apiError || 'Incorrect username or password.');
-                }
-                isLoading.value = false;
-                return;
-            }
-        }
-
         try {
-            const response = await authService.loginWithCredentials(identifierStr, passwordStr);
-            identityStore.login(response.uuid, {
-                id: response.uuid,
-                is_guest: false,
-                display_name: identifierStr,
-                pin: response.uuid.slice(-4),
-            });
-            resetAuthState();
-            await router.push('/');
+            if (requiresConfirmation.value) {
+                const response = await authService.signupWithCredentials(identifierStr, passwordStr);
+                setUserToken(response.token || response.uuid);
+                if (successCallback) {
+                    successCallback(response, identifierStr);
+                }
+                resetAuthState();
+                await router.push('/');
+                return response;
+            }
+            else {
+                const response = await authService.loginWithCredentials(identifierStr, passwordStr);
+                setUserToken(response.token || response.uuid);
+                if (successCallback) {
+                    successCallback(response, identifierStr);
+                }
+                resetAuthState();
+                await router.push('/');
+                return response;
+            }
         }
-        catch (loginErr: any) {
-            if (loginErr.response?.status === 404) {
+        catch (err: any) {
+            if (err.response?.status === 404) {
                 requiresConfirmation.value = true;
                 error.value = "We don't have an account for this username/email. Submit your password again to confirm account creation.";
             }
-            else if (loginErr.response?.status === 409) {
+            else if (err.response?.status === 409) {
                 requiresGoogleLink.value = true;
-                pendingLinkToken.value = loginErr.response.data.link_token;
+                pendingLinkToken.value = err.response.data.link_token;
                 error.value = "This account uses Google Sign-In. Re-type your password below, then click 'Sign in with Google'.";
             }
             else {
-                error.value = loginErr.response?.data?.error || 'Incorrect password.';
+                error.value = err.response?.data?.error || 'Authentication failed.';
+                throw err;
             }
         }
         finally {
@@ -91,23 +91,21 @@ export const useAuthStore = defineStore('auth', () => {
         error.value = null;
 
         try {
-            const data = await authService.signInWithGoogle(idToken, pendingLinkToken.value);
-
+            const response = await authService.signInWithGoogle(idToken, pendingLinkToken.value);
+            setUserToken(response.token || response.uuid);
+            if (successCallback) {
+                successCallback(response);
+            }
             requiresGoogleLink.value = false;
             pendingLinkToken.value = null;
-
-            identityStore.login(data.uuid, {
-                id: data.uuid,
-                is_guest: false,
-                display_name: data.display_name,
-                pin: data.pin,
-            });
             resetAuthState();
             await router.push('/');
+            return response;
         }
         catch (err: any) {
             error.value = err.response?.data?.error || 'Google sign-in failed.';
             console.error('Google Auth error:', err);
+            throw err;
         }
         finally {
             isLoading.value = false;
@@ -118,17 +116,15 @@ export const useAuthStore = defineStore('auth', () => {
         isLoading.value = true;
         try {
             await authService.logout();
-            identityStore.clearIdentity();
             resetAuthState();
             await router.push('/signin');
         }
         catch (err: any) {
             console.error('Logout failed:', err);
-
         }
         finally {
             isLoading.value = false;
-            identityStore.clearIdentity;
+            clearUserToken();
             router.push({ name: 'signin' });
         }
     }
@@ -140,7 +136,7 @@ export const useAuthStore = defineStore('auth', () => {
         isLoading.value = true;
         try {
             await authService.deleteAccount();
-            identityStore.clearIdentity();
+            clearUserToken();
             resetAuthState();
             await router.push('/signin');
         }
@@ -162,12 +158,16 @@ export const useAuthStore = defineStore('auth', () => {
     }
 
     return {
+        userToken,
+        clearUserToken,
+
         isLoading,
         error,
         requiresGoogleLink,
         requiresConfirmation,
 
         clearError,
+        onAuthSuccess,
         resetAuthState,
         signInWithCredentials,
         signInWithGoogle,

@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { watch } from 'vue';
 import { RouterView } from 'vue-router';
-import { useIdentityStore } from '@/stores/identity';
+import { usePlayerStore } from '@/stores/player';
 import { useTheme } from '@/composables/useTheme';
 
-const identityStore = useIdentityStore();
+const playerStore = usePlayerStore();
 
 useTheme();
 
 watch(
-    () => [identityStore.isAuthenticated, identityStore.hasGuestAccess],
+    () => [playerStore.isAuthenticated, playerStore.hasGuestAccess],
     ([isAuth, isGuest]) => {
         document.documentElement.classList.remove('theme-registered', 'theme-guest');
 
