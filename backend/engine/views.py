@@ -33,7 +33,7 @@ class PlayerView(APIView):
 
     def get(self, request):
         if request.user.is_authenticated:
-            player = request.user.player
+            player = resolve_player(request.user.uuid)
             return Response(self._build_payload(player), status=status.HTTP_200_OK)
 
         guest_token = request.headers.get("X-Player-Token")
@@ -81,11 +81,12 @@ class PlayerSkillLevelView(APIView):
             return Response({"error": "Skill not found."}, status=status.HTTP_404_NOT_FOUND)
 
         user = request.user
-        guest_token = (
-            request.query_params.get("guest_token") or
-            request.headers.get("X-Player-Token") or
-            requst.headers.get("Authorization")
-        )
+        if not user.is_authenticated:
+            guest_token = (
+                request.query_params.get("guest_token") or
+                request.headers.get("X-Player-Token") or
+                request.headers.get("Authorization")
+            )
 
         if not user.is_authenticated and not guest_token:
             return Response(
@@ -101,7 +102,11 @@ class PlayerSkillLevelView(APIView):
             return Response({"error": str(e)}, status=status.HTTP_404_NOT_FOUND)
 
         check_cache_window(player)
-        profile = PlayerSkillProfile.objects.filter(player=player, skill=skill).first()
+        profile, created = PlayerSkillProfile.objects.get_or_create(
+            player=player,
+            skill=skill,
+            defaults={"player_skill_level": 1}
+        )
         player_skill_level = profile.player_skill_level if profile else 99
         return Response({"player_skill_level": player_skill_level})
 
