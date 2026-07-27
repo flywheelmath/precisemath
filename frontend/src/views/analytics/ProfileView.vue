@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref, onMounted, reactive } from 'vue';
 import { useRouter } from 'vue-router'
-import { apiClient } from '@schoolpanel/auth';
-import { getGroupedSkills, type Category } from '@/lib/skills/registry';
-import { useAuthStore } from '@schoolpanel/auth';
+import { api } from '@/services/api';
+import { getGroupedSkills } from '@/lib/skills/registry';
+import type { Category } from '@/lib/skills/registry';
+import { useAuthStore } from '@/stores/auth';
 
 interface UserProfile {
   id: number;
@@ -24,7 +25,7 @@ const router = useRouter();
 
 onMounted(async () => {
   try {
-    const response = await apiClient.get<UserProfile>('/api/profile/');
+    const response = await api.get<UserProfile>('/api/profile/');
     user.value = response.data;
     categories.value = getGroupedSkills();
   } catch (error) {
@@ -48,7 +49,7 @@ const cancelEdit = () => {
 const saveProfile = async () => {
     serverError.value = {};
     try {
-        const response = await apiClient.patch<UserProfile>('/api/profile/', editableUser.value);
+        const response = await api.patch<UserProfile>('/api/profile/', editableUser.value);
         user.value = response.data;
         isEditing.value = false;
     } catch (error: any) {
@@ -63,7 +64,7 @@ const saveProfile = async () => {
 const deleteAccount = async () => {
     if (window.confirm("Are you sure you want to delete your account? This action cannot be undone.")) {
         try {
-            await apiClient.delete('/api/profile/');
+            await api.delete('/api/profile/');
             authStore.logout();
             alert('Your account has been successfully deleted.');
         } catch (error) {

@@ -1,36 +1,48 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router';
-import { getGroupedSkills, type Category } from '@/lib/skills/registry';
+import { useRouter } from 'vue-router';
+import { getGroupedSkills } from '@/lib/skills/registry';
+import type { Category, Skill } from '@/lib/skills/registry';
 
 const categories: Category[] = getGroupedSkills();
+const router = useRouter();
+
+function handleNavigateToSkill(categoryPath: string, skillPath: string) {
+    router.push({
+        name: 'session-arena',
+        params: {
+            categorySlug: categoryPath,
+            skillSlug: skillPath,
+        }
+    });
+};
 </script>
 
 <template>
-    <div class="home-container">
-        <div class="categories-container">
+    <div class="selector-container">
+        <div class="categories-grid-layout">
             <div
-                    v-for="category in categories"
-                    :key="category.name"
-                    class="category-column"
-                    >
-                    <h2 class="category-title">{{ category.name }}</h2>
-                    <nav class="skill-nav">
-                        <RouterLink 
-                         v-for="skill in category.skills"
-                         :key="skill.path"
-                         :to="`/session/${skill.path}`"
-                         class="skill-link"
-                         >
+                v-for="category in categories"
+                :key="category.name"
+                class="category-column"
+            >
+                <h2 class="category-title">{{ category.name }}</h2>
+                <nav class="skill-nav">
+                    <RouterLink 
+                        v-for="skill in category.skills"
+                        :key="skill.path"
+                        @click="handleNavigateToSkill(category.name, skill.path)"
+                        class="skill-link"
+                     >
                          {{ skill.displayName }}
-                        </RouterLink>
-                    </nav>
+                    </RouterLink>
+                </nav>
             </div>
         </div>
     </div>
 </template>
 
 <style scoped>
-.home-container {
+.selector-container {
     max-width: 1200px;
     margin: 0.5rem auto;
     padding: 0 1.5rem;
@@ -43,7 +55,7 @@ h1 {
     color: var(--color-ui-text-primary);
 }
 
-.categories-container {
+.categories-grid-layout {
     display: flex;
     flex-wrap: wrap;
     justify-content: left;

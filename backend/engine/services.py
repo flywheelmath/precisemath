@@ -1,4 +1,5 @@
 import uuid
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Avg, Case, Count, FloatField, When
@@ -9,6 +10,8 @@ from .models_session import (
     PromptResponse,
 )
 from .utils.pseudonyms import generate_pseudonym
+
+User = get_user_model()
 
 
 def provision_guest_player() -> Player:
@@ -22,13 +25,33 @@ def provision_guest_player() -> Player:
 
 
 def resolve_player(player_uuid: str) -> Player:
-    try:
-        player = Player.objects.get(uuid=player_uuid)
-    except (Player.DoesNotExist, ValueError):
-        raise ObjectDoesNotExist("Player {player_uuid} invalid.")
+    if not player_uuid:
+        raise ObjectDoesNotExist("Empty token string supplied.")
 
+    try:
+        user = User.objects.get(uuid=player_uuid)
+        player, created = Player.objects.get_or_create(
+            user=user,
+            defaults={
+                "display_name": user.username or "Registered User",
+                "is_guest": False
+            }
+        )
+        return player
+    except (User.DoesNotExist, ValueError):
+        pass
+
+    try:
+        player = Player.objects.get(uuid=player_uuid, is_guest=True)
+        return player
+    except Player.DoesNotExist:
+        raise ObjectDoesNotExist(f"Player {player_uuid} invalid.")
+
+
+def check_cache_window(player: Player) -> None:
     if player.is_guest:
-        cache_key = f"guest_active_window_{player.uuid}"
+        player_identifier = getattr(player, "uuid", player.uuid)
+        cache_key = f"guest_active_window_{player_identifier}"
         is_active = cache.get(cache_key)
 
         if not is_active:
@@ -36,8 +59,6 @@ def resolve_player(player_uuid: str) -> Player:
             cache.set(cache_key, True, timeout=7200)
         else:
             cache.touch(cache_key, timeout=7200)
-
-    return player
 
 
 def get_player_skill_level(player: Player, skill: Skill) -> int:

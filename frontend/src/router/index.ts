@@ -26,6 +26,11 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/auth/DeleteAccountView.vue'),
         meta: { requiresAuth: true },
     },
+    { 
+        path: '/skill-selector',
+        name: 'skill-selector',
+        component: () => import('@/views/engine/SkillSelectorView.vue'),
+    },
     {
         path: '/session',
         name: 'session',
@@ -33,9 +38,10 @@ const routes: RouteRecordRaw[] = [
         meta: { requiresPlayer: true },
     },
     {
-        path: '/session/:category_slug/:skill_slug',
+        path: '/session/:categorySlug/:skillSlug',
         name: 'session-arena',
-//        component: () => import('@features/session-engine/views/ArenaView.vue'),
+        component: () => import('@/views/engine/SessionView.vue'),
+        props: true,
         meta: { requiresPlayer: true },
     },
     {

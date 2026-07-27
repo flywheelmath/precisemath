@@ -46,7 +46,7 @@ export const useSessionStore = defineStore('session', () => {
         };
     }
 
-    async function initAndStartSession(category: string, skill: string) {
+    async function init(category: string, skill: string) {
         apiStore.resetData();
         engineStore.resetEngine();
         feedbackStore.clearFeedback();
@@ -129,7 +129,7 @@ export const useSessionStore = defineStore('session', () => {
         moduleKey,
         skillModule,
 
-        initAndStartSession,
+        init,
         handleSubmission,
         forceAdvanceIncorrect,
         finishSession,

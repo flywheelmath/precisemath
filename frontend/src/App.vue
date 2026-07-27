@@ -9,14 +9,14 @@ const playerStore = usePlayerStore();
 useTheme();
 
 watch(
-    () => [playerStore.isAuthenticated, playerStore.hasGuestAccess],
-    ([isAuth, isGuest]) => {
+    () => [playerStore.isAuthenticated],
+    (isAuth) => {
         document.documentElement.classList.remove('theme-registered', 'theme-guest');
 
         if (isAuth) {
             document.documentElement.classList.add('theme-registered');
         }
-        else if (isGuest) {
+        else {
             document.documentElement.classList.add('theme-guest');
         }
     },

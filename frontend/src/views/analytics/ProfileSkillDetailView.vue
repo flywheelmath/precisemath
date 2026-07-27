@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { apiClient } from '@schoolpanel/auth';
+import { api } from '@/services/api';
 import CelerationChart from '@/components/CelerationChart.vue';
 import CombinedRollingChart from '@/components/CombinedRollingChart.vue';
 import MathFactGrid from '@/components/MathFactGrid.vue';
@@ -31,7 +31,7 @@ async function loadData() {
         const url = `/api/profile/${effectiveCategory.value}/${effectiveSkill.value}/`;
         const params = props.studentId ? { student_id: props.studentId } : {};
         
-        const response = await apiClient.get(url, { params });
+        const response = await api.get(url, { params });
         celerationChartData.value = response.data.celeration_chart;
         rollingChartData.value = response.data.rolling_chart;
         accuracyGridData.value = response.data.math_fact_accuracy_grid;

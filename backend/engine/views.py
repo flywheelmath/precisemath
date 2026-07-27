@@ -13,13 +13,14 @@ from .models_prompt import (
     Skill,
     SkillLevel,
 )
-from .models_session import Player
+from .models_session import Player, PlayerSkillProfile
 from .serializers import (
     PromptSerializer,
     SessionPayloadSerializer,
     SkillLevelDataSerializer,
 )
 from .services import (
+    check_cache_window,
     compute_player_skill_level,
     get_player_skill_level,
     provision_guest_player,
@@ -80,7 +81,11 @@ class PlayerSkillLevelView(APIView):
             return Response({"error": "Skill not found."}, status=status.HTTP_404_NOT_FOUND)
 
         user = request.user
-        guest_token = request.query_params.get("guest_token")
+        guest_token = (
+            request.query_params.get("guest_token") or
+            request.headers.get("X-Player-Token") or
+            requst.headers.get("Authorization")
+        )
 
         if not user.is_authenticated and not guest_token:
             return Response(
@@ -88,9 +93,16 @@ class PlayerSkillLevelView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        player = Player.objects.resolve_player(user, guest_token)
-        player.check_cache_window()
-        player_skill_level = PlayerSkillProfile.objects.get_profile_rank(player, skill)
+        player_uuid = user.uuid if user.is_authenticated else guest_token
+
+        try:
+            player = resolve_player(player_uuid)
+        except ObjectDoesNotExist as e:
+            return Response({"error": str(e)}, status=status.HTTP_404_NOT_FOUND)
+
+        check_cache_window(player)
+        profile = PlayerSkillProfile.objects.filter(player=player, skill=skill).first()
+        player_skill_level = profile.player_skill_level if profile else 99
         return Response({"player_skill_level": player_skill_level})
 
 
@@ -161,10 +173,8 @@ class SessionResultsView(APIView):
             if serializer.validated_data.get("is_final", False):
                 compute_player_skill_level(player=session_instance.player, skill=session_instance.skill)
 
-            new_level = PlayerSkillProfile.objects.get_profile_rank(
-                session_instance.player,
-                session_instance.skill
-            )
+            profile = PlayerSkillProfile.objects.filter(player=session_instance.player, skill=session_instance.skill).first()
+            new_level = profile.player_skill_level if profile else 99
 
             response_data = serializer.to_representation(session_instance)
             response_data["new_level"] = new_level

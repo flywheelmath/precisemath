@@ -54,7 +54,7 @@ export function useSessionSync() {
 
     function resetSyncState() {
         stopAutoSync();
-        sessionId.value = undefined;
+        sessionId.value = null;
     }
 
     return {
