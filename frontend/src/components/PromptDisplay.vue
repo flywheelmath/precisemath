@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { PropType } from 'vue';
 import type { Prompt } from '@/types';
-import { vKatex} from '@/directives/katex';
+import { parsePromptMath } from '@/utils/math';
 
 const props = defineProps({
     prompt: {
@@ -9,11 +10,15 @@ const props = defineProps({
         required: true,
     },
 });
+
+const formattedPromptText = computed(() => {
+    return props.prompt ? parsePromptMath(props.prompt.prompt_text) : '';
+});
 </script>
 
 <template>
     <div class="prompt-display">
-        <h2 v-if="prompt" :key="prompt.id" v-katex="prompt.prompt_text"></h2>
+        <h2 v-if="prompt" :key="prompt.id" v-html="formattedPromptText"></h2>
         <p v-else>No prompt to display.</p>
     </div>
 </template>

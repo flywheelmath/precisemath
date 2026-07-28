@@ -63,7 +63,7 @@ export const useSessionStore = defineStore('session', () => {
         startTimeStr.value = new Date().toISOString();
         engineStore.start();
 
-        syncStore.startAutoSync(() => getSessionPayload(false), apiStore.submitSessionResults);
+        syncStore.startAutoSync(() => getSessionPayload(false), apiStore.submitSessionPayload);
     }
 
     function handleSubmission(playerResponse: any, responseStr: string) {
@@ -98,7 +98,7 @@ export const useSessionStore = defineStore('session', () => {
         const finalPayload = getSessionPayload(true);
         if (finalPayload) {
             try {
-                await syncStore.executeSync(finalPayload, apiStore.submitSessionResults);
+                await syncStore.executeSync(finalPayload, apiStore.submitSessionPayload);
             }
             catch (error) {
                 console.error("Failed to submit session results:", error);

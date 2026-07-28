@@ -5,9 +5,6 @@ import GoogleSignInPlugin from 'vue3-google-signin';
 import App from './App.vue';
 import router from './router';
 
-import {vKatex } from '@/directives/katex';
-import 'katex/dist/katex.min.css';
-
 import { registerApiEventHandlers } from '@/services/api';
 import { useAuthStore } from './stores/auth';
 import { usePlayerStore } from './stores/player';
@@ -17,7 +14,10 @@ const app = createApp(App);
 app.use(createPinia());
 app.use(router);
 
+import { vKatex } from '@/directives/katex';
+import 'katex/dist/katex.min.css';
 app.directive('katex', vKatex);
+
 
 const authStore = useAuthStore();
 const playerStore = usePlayerStore();

@@ -51,7 +51,7 @@ watch(
 );
 
 onUnmounted(() => {
-    sessionStore.$reset();
+    sessionStore.endSession();
 });
 </script>
 
