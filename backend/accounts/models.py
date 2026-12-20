@@ -1,3 +1,4 @@
+import os
 import uuid
 import hashlib
 from django.contrib.auth.models import AbstractUser, PermissionsMixin, BaseUserManager
@@ -28,8 +29,9 @@ class UserManager(BaseUserManager):
     def create_user(self, identifier: str, password: str | None = None, **extra_fields):
         if not identifier:
             raise ValueError("An email or username is required.")
-        hashed = hash_identifier(identifier)
-        user = self.model(identifier_hash=hashed, **extra_fields)
+        identifier_hash = hash_identifier(identifier)
+        extra_fields.setdefault("username", identifier_hash)
+        user = self.model(identifier_hash=identifier_hash, **extra_fields)
         if password:
             user.set_password(password)
         else:

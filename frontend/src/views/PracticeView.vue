@@ -10,13 +10,13 @@ const router = useRouter();
 <template>
   <main class="placeholder-page">
     <header class="page-header">
-      <button type="button" class="back-link" @click="router.push('/')">← Home</button>
+      <button type="button" class="back-link" @click="router.push('/')">Home</button>
       <PseudonymDisplay v-if="identityStore.player" />
     </header>
 
     <section class="placeholder-card">
       <h1>Practice</h1>
-      <p>Practice drills will appear here.</p>
+      <p>Practice drills will appear here</p>
     </section>
   </main>
 </template>

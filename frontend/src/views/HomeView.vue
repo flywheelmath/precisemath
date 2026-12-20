@@ -35,12 +35,12 @@ const router = useRouter()
     <section class="hub-grid">
       <router-link to="/assessments" class="hub-card">
         <h2>Assessments</h2>
-        <p>Take an assessment.</p>
+        <p>Take an assessment</p>
       </router-link>
 
       <router-link to="/practice" class="hub-card">
         <h2>Practice</h2>
-        <p>Build fluency.</p>
+        <p>Build fluency</p>
       </router-link>
     </section>
   </main>

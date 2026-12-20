@@ -9,7 +9,7 @@ def generate_pseudonym(identifier: str) -> str:
 
     base_name = f"{adj}{math_name}{suffix}"
 
-    from engine.models_session import Player
+    from engine.models import Player
 
     final_name = base_name
     counter = 0

@@ -40,7 +40,12 @@ def google_signin_view(request):
     identifier_hash = hash_identifier(raw_email)
     del raw_email
 
-    user, _ = User.objects.get_or_create(identifier_hash=identifier_hash)
+    user, _ = User.objects.get_or_create(
+        identifier_hash=identifier_hash, 
+        defaults={
+            "username": identifier_hash,
+        },
+    )
     login(request, user)
     return Response({"uuid": str(user.id)}, status=status.HTTP_200_OK)
 
@@ -70,7 +75,7 @@ def signup_view(request):
     if not identifier or not password:
         return Response({"detail": "Credentials required"}, status=status.HTTP_400_BAD_REQUEST)
 
-    if User.objects.filter(identifier_hash=identifier(identifier)).exists():
+    if User.objects.filter(identifier_hash=hash_identifier(identifier)).exists():
         return Response({"detail": "Account already exists."}, status=status.HTTP_400_BAD_REQUEST)
 
     user = User.objects.create_user(identifier=identifier, password=password)

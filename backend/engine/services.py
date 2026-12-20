@@ -1,3 +1,4 @@
+import uuid
 from django.core.exceptions import ObjectDoesNotExist
 from .models import Player
 from .utils.pseudonyms import generate_pseudonym
@@ -14,7 +15,7 @@ def resolve_player(request) -> Player:
             user=request.user,
             defaults={
                 "is_guest": False,
-                "pseudonym": generate_pseudonym(),
+                "pseudonym": generate_pseudonym(str(request.user.id)),
             },
         )
         return player
@@ -28,7 +29,8 @@ def resolve_player(request) -> Player:
 
 def create_guest_player() -> Player:
     """Explicitly mint a new guest Player row on human intent."""
+    seed = str(uuid.uuid4())
     return Player.objects.create(
         is_guest=True,
-        pseudonym=generate_pseudonym(),
+        pseudonym=generate_pseudonym(seed),
     )
