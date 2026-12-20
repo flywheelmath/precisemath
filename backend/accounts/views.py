@@ -1,341 +1,136 @@
-import gc
-import hashlib
-import uuid
-from django.conf import settings
-from django.contrib.auth import authenticate, get_user_model, login, logout, update_session_auth_hash
-from django.contrib.auth.hashers import make_password
-from django.contrib.auth.password_validation import validate_password
-from django.core.cache import cache
-from django.core.exceptions import ValidationError
+import os
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.db import transaction
+from google.oauth2 import id_token
+from google.auth.transport import requests as google_requests
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from google.auth.transport import requests as google_requests
-from google.oauth2 import id_token
 
-from engine.models_session import Player
-
-User = get_user_model()
+from .models import User, hash_identifier
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
-def google_oauth_login(request):
+def google_signin_view(request):
     """
-    Accepts raw Google id token,
-    validates it cryptographically,
+    Accepts raw Google ID token,
     hashes the email address in volatile memory,
-    purges the PII,
-    logs user into zero-knowledge session.
-    If a link_token is provided and valid,
-    upgrades the session by attaching a cached password hash.
+    purges the email address,
+    creates new user if new,
+    logs user into zero-knowledge session via Django session cookie.
     """
-    token = request.data.get("id_token")
-    link_token = request.data.get("link_token")
-
+    token = request.data.get("credential")
     if not token:
-        return Response({"error": "Missing identification token"}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"detail": "Missing Google credential."}, status=status.HTTP_400_BAD_REQUEST)
 
     try:
+        client_id = os.environ.get("GOOGLE_CLIENT_ID")
         id_info = id_token.verify_oauth2_token(
             token,
             google_requests.Request(),
-            settings.GOOGLE_CLIENT_ID
+            client_id,
         )
-        raw_email = id_info.get("email", "").strip().lower()
+        raw_email = id_info.get("email")
         if not raw_email:
-            return Response({"error": "Invalid payload structure from Google"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": "No email in Google token."}, status=status.HTTP_400_BAD_REQUEST)
+    except ValueError:
+        return Response({"detail": "Invalid Google token."}, status=status.HTTP_401_UNAUTHORIZED)
 
-        hasher = hashlib.sha256()
-        salted_input = raw_email + settings.SHARED_ANONYMIZATION_SALT
-        hasher.update(salted_input.encode("utf-8"))
-        hashed_username = hasher.hexdigest()
+    identifier_hash = hash_identifier(raw_email)
+    del raw_email
 
-        del raw_email
-        del id_info
-        gc.collect()
-
-        user, created = User.objects.get_or_create(username=hashed_username)
-
-        if not user.has_oauth:
-            user.has_oauth = True
-            user.save(update_fields=["has_oauth"])
-
-        if link_token:
-            cache_key = f"link_token_{link_token}"
-            cached_data = cache.get(cache_key)
-
-            if cached_data and cached_data.get("username_hash") == hashed_username:
-                user.password = cached_data.get("password_hash")
-                user.has_password = True
-                user.save(update_fields=["password", "has_password"])
-                cache.delete(cache_key)
-
-        login(request, user)
-
-        response_payload = {
-            "status": "success",
-            "uuid": str(user.uuid),
-            "new_account": created,
-        }
-
-        return Response(response_payload, status=status.HTTP_200_OK)
-
-    except ValueError as e:
-        return Response({"error": "Token signature validation failed"}, status=status.HTTP_403_FORBIDDEN)
-
-@api_view(["POST"])
-@permission_classes([AllowAny])
-def signup_with_credentials(request):
-    """
-    Handles self-registration.
-    If the hashed email already exists (due to Google registration),
-    generates short-lived link token for step-up authentication.
-    """
-    raw_username = request.data.get("username", "").strip().lower()
-    raw_password = request.data.get("password")
-
-    if not raw_username:
-        return Response({"error": "Username or email is required."}, status=status.HTTP_400_BAD_REQUEST)
-
-    try:
-        validate_password(raw_password)
-    except ValidationError as e:
-        return Response({"error": e.messages}, status=status.HTTP_400_BAD_REQUEST)
-
-    hasher = hashlib.sha256()
-    salted_input = raw_username + settings.SHARED_ANONYMIZATION_SALT
-    hasher.update(salted_input.encode("utf-8"))
-    hashed_username = hasher.hexdigest()
-
-    try:
-        existing_user = User.objects.get(username=hashed_username)
-
-        if existing_user.has_oauth and not existing_user.has_password:
-            link_token = str(uuid.uuid4())
-            safe_password_hash = make_password(raw_password)
-            cache.set(
-                f"link_token_{link_token}",
-                {
-                    "username_hash": hashed_username,
-                    "password_hash": safe_password_hash,
-                },
-                timeout=600
-            )
-
-            return Response({
-                "error": "Account already exists.",
-                "requires_google_link": True,
-                "link_token": link_token,
-            }, status=status.HTTP_409_CONFLICT)
-
-        else:
-            return Response({
-                "error": "Username or email is already taken."
-            }, status=status.HTTP_400_BAD_REQUEST)
-
-    except User.DoesNotExist:
-        pass
-
-    user = User.objects.create_user(username=hashed_username, password=raw_password)
-    user.has_password = True
-    user.save(update_fields=["has_password"])
-
+    user, _ = User.objects.get_or_create(identifier_hash=identifier_hash)
     login(request, user)
-
-    return Response({
-        "status": "success",
-        "uuid": str(user.uuid),
-    }, status=status.HTTP_201_CREATED)
-
+    return Response({"uuid": str(user.id)}, status=status.HTTP_200_OK)
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
-def login_with_credentials(request):
-    """
-    Handles self-registering public users authenticating via form-based custom username and password strings using the deterministic zero-knowledge hash.
-    """
-    raw_username = request.data.get("username", "").strip().lower()
+def login_view(request):
+    identifier = request.data.get("username") or request.data.get("email")
     password = request.data.get("password")
 
-    if not raw_username or not password:
-        return Response({"error": "Username and password fields are required"}, status=status.HTTP_400_BAD_REQUEST)
+    if not identifier or not password:
+        return Response({"detail": "Credentials required."}, status=status.HTTP_400_BAD_REQUEST)
 
-    hasher = hashlib.sha256()
-    salted_input = raw_username + settings.SHARED_ANONYMIZATION_SALT
-    hasher.update(salted_input.encode("utf-8"))
-    hashed_username = hasher.hexdigest()
+    user = authenticate(request, username=hash_identifier(identifier), password=password)
+    if user is None:
+        return Response({"detail": "Invalid credentials."}, status=status.HTTP_401_UNAUTHORIZED)
 
-    try:
-        user_obj = User.objects.get(username=hashed_username)
+    login(request, user)
+    return Response({"uuid": str(user.id)}, status=status.HTTP_200_OK)
 
-        if user_obj.has_oauth and not user_obj.has_password:
-            link_token = str(uuid.uuid4())
-            safe_password_hash = make_password(password)
-            cache.set(
-                f"link_token_{link_token}",
-                {
-                    "username_hash": hashed_username,
-                    "password_hash": safe_password_hash,
-                },
-                timeout=600
-            )
-            return Response({
-                "error": "This account uses Google Sign-In. Sign in with Google to link a password.",
-                "requires_google_link": True,
-                "link_token": link_token,
-                }, status=status.HTTP_409_CONFLICT)
-
-    except User.DoesNotExist:
-        return Response({"error": "Account not found."}, status=status.HTTP_404_NOT_FOUND)
-
-    user = authenticate(request, username=hashed_username, password=password)
-
-    if user is not None:
-        login(request, user)
-        response_payload = {
-            "status": "success",
-            "uuid": str(user.uuid),
-        }
-        return Response(response_payload, status=status.HTTP_200_OK)
-
-    return Response({"error": "Invalid password."}, status=status.HTTP_401_UNAUTHORIZED)
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
-def uuid_batch_sync(request):
-    """
-    Privileged batch endpoint for UUID sync script.
-    Accepts an array of objects: [{"username": "sha256_hash", "uuid": "roster_uuid"}]
-    """
-    auth_header = request.headers.get("Authorization", "")
-    expected_token = f"Token {settings.UUID_SYNC_TOKEN}"
+def signup_view(request):
+    identifier = request.data.get("username") or request.data.get("email")
+    password = request.data.get("password")
 
-    if auth_header != expected_token:
-        return Response({"error": "Unauthorized sync signature"}, status=status.HTTP_401_UNAUTHORIZED)
+    if not identifier or not password:
+        return Response({"detail": "Credentials required"}, status=status.HTTP_400_BAD_REQUEST)
 
-    roster_data = request.data.get("roster", [])
-    if not isinstance(roster_data, list):
-        return Response({"error": "Invalid format. Expected a list under the key 'roster'"}, status=status.HTTP_400_BAD_REQUEST)
+    if User.objects.filter(identifier_hash=identifier(identifier)).exists():
+        return Response({"detail": "Account already exists."}, status=status.HTTP_400_BAD_REQUEST)
 
-    success_count = 0
-    errors = []
+    user = User.objects.create_user(identifier=identifier, password=password)
+    login(request, user)
+    return Response({"uuid": str(user.id)}, status=status.HTTP_201_CREATED)
 
-    try:
-        with transaction.atomic():
-            for index, item in enumerate(roster_data):
-                username = item.get("username")
-                uuid = item.get("uuid")
-
-                if not username or not uuid:
-                    errors.append(f"Row {index}: Missing required username or uuid.")
-                    continue
-
-                username_clean = username.strip().lower()
-                user, clean = User.objects.update_or_create(
-                    username=username_clean,
-                    defaults={"uuid": uuid}
-                )
-                success_count += 1
-
-    except Exception as e:
-        return Response({"error": f"Database transaction failed: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-    response_payload = {
-        "status": "complete",
-        "processed_records": success_count,
-        "errors": errors
-    }
-
-    return Response(response_payload, status=status.HTTP_200_OK)
 
 @api_view(["POST"])
-@permission_classes([IsAuthenticated])
-def session_logout(request):
-    """
-    Flushes the active session cookie out of the browser context.
-    """
+@permission_classes([AllowAny])
+def logout_view(request):
     logout(request)
-    return Response({"status": "logged_out"}, status=status.HTTP_200_OK)
+    return Response({"detail": "Logged out."}, status=status.HTTP_200_OK)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def me_view(request):
+    return Response({"uuid": str(request.user.id)}, status=status.HTTP_200_OK)
 
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-def password_reset(request):
-    user = request.user
-    new_password = request.data.get("new_password")
+def change_password_view(request):
     current_password = request.data.get("current_password")
-    google_id_token = request.data.get("google_id_token")
+    new_password = request.data.get("new_password")
 
-    if not new_password:
-        return Response({"error": "New password is required."}, status=status.HTTP_400_BAD_REQUEST)
+    if not current_password or not new_password:
+        return Response({"detail": "Current and new passwords are required."}, status=status.HTTP_400_BAD_REQUEST)
 
-    if google_id_token and user.has_oauth:
-        try:
-            id_info = id_token.verify_oauth2_token(
-                google_id_token,
-                google_requests.Request(),
-                settings.GOOGLE_CLIENT_ID,
-            )
-            raw_email = id_info.get("email", "").strip().lower()
+    user = request.user
+    if not user.has_usable_password():
+        return Response({"detail": "This account uses Google Sign-In and has no password to change."}, status=status.HTTP_400_BAD_REQUEST)
 
-            hasher = hashlib.sha256()
-            salted_input = raw_email + settings.SHARED_ANONYMIZATION_SALT
-            hasher.update(salted_input.encode("utf-8"))
-            hashed_email = hasher.hexdigest()
-
-            if hashed_email != user.username:
-                return Response(
-                    {"error": "This Google account does not match your active session."},
-                    status=status.HTTP_403_FORBIDDEN
-                )
-
-        except ValueError:
-            return Response(
-                {"error": "Google token signature validation failed."},
-                status=status.HTTP_403_FORBIDDEN
-            )
-
-    elif current_password:
-        if not user.check_password(current_password):
-            return Response(
-                {"error": "Incorrect current password."},
-                status=status.HTTP_403_FORBIDDEN
-            )
-
-    else:
-        return Response(
-            {"error": "You must either provide your current password or verify with Google."},
-            status=status.HTTP_400_BAD_REQUEST
-        )
+    if not user.check_password(current_password):
+        return Response({"detail": "Current password is incorrect."}, status=status.HTTP_400_BAD_REQUEST)
 
     user.set_password(new_password)
-    user.has_password = True
-    user.save(update_fields=["password", "has_password"])
-
+    user.save(update_fields=["password"])
     update_session_auth_hash(request, user)
 
-    return Response({"status": "success"}, status=status.HTTP_200_OK)
+    return Response({"detail": "Password updated."}, status=status.HTTP_200_OK)
 
 
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
-def delete_account(request):
+def delete_account_view(request):
     """
     Permanently severs the user's data from their identity before deleting the authentication record.
     """
     user = request.user
+    logout(request)
 
     with transaction.atomic():
-        if hasattr(user, 'player'):
+        if hasattr(user, "player") and user.player is not None:
             player = user.player
             player.domain_identifier = uuid.uuid4()
             player.pseudonym = f"Deleted_account_{uuid.uuid4().hex[:8]}"
-            player.save()
+            player.user = None
+            player.save(update_fields=["domain_identifier", "pseudonym", "user"])
 
         user.delete()
 
-    logout(request)
-
-    return Response({"status": "deleted"}, status=status.HTTP_200_OK)
+    return Response({"detail": "Account deleted and history anonymized."}, status=status.HTTP_200_OK)

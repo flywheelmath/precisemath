@@ -1,5 +1,6 @@
 import uuid
-from django.contrib.auth.models import AbstractUser
+import hashlib
+from django.contrib.auth.models import AbstractUser, PermissionsMixin, BaseUserManager
 from django.db import models
 
 """
@@ -18,22 +19,43 @@ For students whose hashes match hash values in the roster, we overwrite the serv
 The only link between a student's identity and their database record is within the roster, which is stored on a district-controlled, FERPA-compliant platform.
 """
 
-class User(AbstractUser):
-    username = models.CharField(max_length=100, unique=True)
-    uuid = models.UUIDField(default=uuid.uuid4, unique=True)
-    email = models.CharField(max_length=100, default="", blank=True)
-    first_name = models.CharField(max_length=50, default="", blank=True)
-    last_name = models.CharField(max_length=50, default="", blank=True)
-    has_oauth = models.BooleanField(default=False)
-    has_password = models.BooleanField(default=False)
+def hash_identifier(raw: str) -> str:
+    salt = os.environ.get("SHARED_ANONYMIZATION_SALT", "")
+    normalized = raw.strip().lower()
+    return hashlib.sha256(f"{normalized}:{salt}".encode("utf-8")).hexdigest()
+
+class UserManager(BaseUserManager):
+    def create_user(self, identifier: str, password: str | None = None, **extra_fields):
+        if not identifier:
+            raise ValueError("An email or username is required.")
+        hashed = hash_identifier(identifier)
+        user = self.model(identifier_hash=hashed, **extra_fields)
+        if password:
+            user.set_password(password)
+        else:
+            user.set_unusable_password()
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(self, identifier_hash: str, password: str, **extra_fields):
+        extra_fields.setdefault("is_staff", True)
+        extra_fields.setdefault("is_superuser", True)
+        user = self.model(identifier_hash=identifier_hash, **extra_fields)
+        user.set_password(password)
+        user.save(using=self._db)
+        return user
+
+class User(AbstractUser, PermissionsMixin):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    identifier_hash = models.CharField(max_length=64, unique=True, db_index=True)
+    is_active = models.BooleanField(default=True)
+    is_staff = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
     
+    USERNAME_FIELD = "identifier_hash"
     REQUIRED_FIELDS = []
 
-    def save(self, *args, **kwargs):
-        self.email = ""
-        self.first_name = ""
-        self.last_name = ""
-        super().save(*args, **kwargs)
+    objects = UserManager()
 
     def __str__(self):
-        return f"User({self.username[:8]}...)"
+        return f"User({str(self.id)[:8]}...)"
