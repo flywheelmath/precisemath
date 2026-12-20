@@ -82,11 +82,11 @@ class Attempt(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
-class Response(models.Model):
+class ItemResponse(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    attempt = models.ForeignKey(Attempt, on_delete=models.CASCADE, related_name="responses")
-    assessment_item = models.ForeignKey(AssessmentItem, on_delete=models.CASCADE, related_name="responses")
-    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="responses")
+    attempt = models.ForeignKey(Attempt, on_delete=models.CASCADE, related_name="item_responses")
+    assessment_item = models.ForeignKey(AssessmentItem, on_delete=models.CASCADE, related_name="item_responses")
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="item_responses")
     interaction_type = models.CharField(max_length=40)
     scoring_strategy_used = models.CharField(max_length=50, blank=True, default="")
     payload = models.JSONField(default=dict)
