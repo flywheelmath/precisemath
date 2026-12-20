@@ -1,148 +1,131 @@
 <script setup lang="ts">
-import { computed, onUnmounted, watch } from 'vue';
-import { useRouter } from 'vue-router';
-import { usePlayerStore } from '@/stores/player';
-import { useSessionStore } from '@/stores/session';
+import { useRoute, useRouter } from 'vue-router';
+import { useIdentityStore } from '@/stores/identity';
+import PseudonymDisplay from '@/components/auth/PseudonymDisplay.vue';
 
-import { useInteractionConfig } from '@/composables/useInteractionConfig';
-import { getLayoutComponent } from '@/lib/layouts/registry';
-
-import FeedbackDisplay from '@/components/FeedbackDisplay.vue'; 
-import SessionReportDisplay from '@/components/SessionReportDisplay.vue';
-
-import '@/assets/auth-shared.css';
-
-const props = defineProps({
-    categorySlug: { type: String, required: true },
-    skillSlug: { type: String, required: true },
-});
-
-const playerStore = usePlayerStore();
-const sessionStore = useSessionStore();
+const identityStore = useIdentityStore();
+const route = useRoute();
 const router = useRouter();
 
-const { activeLayout: layoutName } = useInteractionConfig(
-    computed(() => sessionStore.categorySlug),
-    computed(() => sessionStore.skillSlug),
-    computed(() => sessionStore.currentPrompt),
-    computed(() => sessionStore.skillLevels),
-);
+async function handleContinueAsGuest() {
+  try {
+    await identityStore.commitGuestPlayer();
+  } catch {
+    // Error is populated on identityStore.error
+  }
+}
 
-const activeLayoutComponent = computed(() => {
-    return getLayoutComponent(layoutName.value);
-});
-
-async function handleSubmit(playerResponse: any) {
-    await sessionStore.submit(playerResponse);
-};
-
-function handleSignInRedirect() {
-    router.push({ name: 'signin' });
-};
-
-watch(
-    () => [playerStore.isPlayer, props.categorySlug, props.skillSlug],
-    ([isPlayer, cat, skill]) => {
-        if (isPlayer && cat && skill) {
-            sessionStore.init(cat as string, skill as string);
-        }
-    },
-    { immediate: true }
-);
-
-onUnmounted(() => {
-    sessionStore.endSession();
-});
+function goToSignIn() {
+  router.push({ name: 'signin', query: { redirect: route.fullPath } });
+}
 </script>
 
 <template>
-    <div class="session-container">
-        <div v-if="!playerStore.isPlayer" class="start-screen-overlay">
-            <div class="modal-action-card">
-                <h2>PreciseMath Session Setup</h2>
-                <p class="card-description">Choose how you want to track your progress for this session:</p>
- 
-                <div class="stacked-button-group">
-                    <button @click="playerStore.initializeGuestPlayer()" class="btn-primary">
-                        Continue as Guest
-                    </button>
-                    <div class="or-divider"><span>or</span></div>
-                    <button @click="handleSignInRedirect" class="btn-signin">
-                        Sign in
-                    </button>
-                </div>
-            </div>
-        </div>
+  <main class="placeholder-page">
+    <header class="page-header">
+      <button type="button" class="back-link" @click="router.push('/')">← Home</button>
+      <PseudonymDisplay v-if="identityStore.player" />
+    </header>
 
-        <template v-else>
-            <div v-if="!sessionStore.sessionStarted && sessionStore.finalReport">
-                <SessionReportDisplay
-                    :report="sessionStore.finalReport"
-                    @try-agan="sessionStore.restartSession()"
-                />
-            </div>
-    
-            <div v-else-if="sessionStore.currentPrompt" class="active-session-wrapper">
-                <div class="session-identity-meta">
-    
-                    <h3>Active session: {{ playerStore.player?.display_name }}</h3>
-                    <span v-if="!playerStore.isAuthenticated" class="guest-warning-badge">
-                        Playing as guest
-                    </span>
-                </div>
-    
-                <component
-                    :is="activeLayoutComponent"
-                    @submit="handleSubmit"
-                />
-    
-                <FeedbackDisplay
-                    v-if="sessionStore.feedbackMessage"
-                    :message="sessionStore.feedbackMessage"
-                    mode="overlay"
-                />
-            </div>
-    
-            <div v-else class="session-loading-slate">
-                Preparing session...
-            </div>
-        </template>
-    </div>
+    <section v-if="!identityStore.isPlayer" class="placeholder-card">
+      <h1>Start Session</h1>
+      <p>Sign in to save your progress or continue as a guest.</p>
+
+      <div v-if="identityStore.error" class="error-banner" role="alert">
+        {{ identityStore.error }}
+      </div>
+
+      <div class="actions">
+        <button
+          type="button"
+          class="primary-btn"
+          :disabled="identityStore.isLoading"
+          @click="handleContinueAsGuest"
+        >
+          {{ identityStore.isLoading ? 'Starting...' : 'Continue as Guest' }}
+        </button>
+        <button type="button" class="secondary-btn" @click="goToSignIn">
+          Sign In
+        </button>
+      </div>
+    </section>
+
+    <section v-else class="placeholder-card">
+      <h1>Practice Session</h1>
+      <p>
+        Category: <strong>{{ route.params.category }}</strong> —
+        Skill: <strong>{{ route.params.skill }}</strong>
+      </p>
+      <p class="muted">Active problem delivery engine renders here.</p>
+    </section>
+  </main>
 </template>
 
 <style scoped>
-.session-view-container {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 2rem 1rem;
+.placeholder-page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
 }
 
-.session-identity-meta {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 1.5rem;
-    padding-bottom: 0.75rem;
-    border-bottom: 1px solid var(--color-border, #e1e4e8);
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2rem;
 }
 
-.guest-warning-badge {
-    font-size: 0.8rem;
-    background-color: #fff5b1;
-    color: #735c0f;
-    padding: 0.3rem 0.6rem;
-    border-radius: 4px;
-    font-weight: 500;
+.back-link {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 0.95rem;
+  color: inherit;
+  padding: 0;
 }
 
-.active-session-wrapper {
-    position: relative;
-    width: 100%;
+.placeholder-card {
+  padding: 2rem;
+  border-radius: 12px;
+  border: 1px solid var(--color-border, #d1d5db);
 }
 
-.session-loading-slate {
-    text-align: center;
-    padding: 4rem;
-    color: var(--color-text-light, #586069);
+.placeholder-card h1 {
+  margin: 0 0 0.5rem;
+}
+
+.actions {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.primary-btn,
+.secondary-btn {
+  padding: 0.6rem 1.2rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.primary-btn {
+  border: none;
+  background: #2563eb;
+  color: #fff;
+}
+
+.secondary-btn {
+  border: 1px solid var(--color-border, #d1d5db);
+  background: transparent;
+  color: inherit;
+}
+
+.error-banner {
+  margin-top: 1rem;
+  color: #b91c1c;
+}
+
+.muted {
+  opacity: 0.75;
 }
 </style>

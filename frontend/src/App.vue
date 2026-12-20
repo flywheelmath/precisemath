@@ -1,31 +1,22 @@
 <script setup lang="ts">
-import { watch } from 'vue';
 import { RouterView } from 'vue-router';
-import { usePlayerStore } from '@/stores/player';
-import { useTheme } from '@/composables/useTheme';
+import { useIdentityStore } from '@/stores/identity';
 
-const playerStore = usePlayerStore();
-
-useTheme();
-
-watch(
-    () => [playerStore.isAuthenticated],
-    (isAuth) => {
-        document.documentElement.classList.remove('theme-registered', 'theme-guest');
-
-        if (isAuth) {
-            document.documentElement.classList.add('theme-registered');
-        }
-        else {
-            document.documentElement.classList.add('theme-guest');
-        }
-    },
-    { immediate: true }
-);
+const identityStore = useIdentityStore();
 </script>
 
 <template>
-    <RouterView />
+  <div v-if="!identityStore.isInitialized" class="boot-screen">
+    <p>Loading...</p>
+  </div>
+  <RouterView v-else />
 </template>
 
-<style scoped></style>
+<style scoped>
+.boot-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+}
+</style>

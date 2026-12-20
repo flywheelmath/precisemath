@@ -1,29 +1,18 @@
 <script setup lang="ts">
-import { useAuthStore } from '@/stores/auth';
-const authStore = useAuthStore();
+import { useRouter } from 'vue-router';
+import { useIdentityStore } from '@/stores/identity';
+
+const identityStore = useIdentityStore();
+const router = useRouter();
+
+async function handleLogout() {
+  await identityStore.logout();
+  await router.push('/signin');
+}
 </script>
 
 <template>
-    <button
-        @click="authStore.logout"
-        :disabled="authStore.isLoading"
-        class="btn-logout"
-    >
-        {{ authStore.isLoading ? 'Logging out...' : 'Log out' }}
-    </button>
+  <button type="button" class="logout-btn" @click="handleLogout">
+    Log Out
+  </button>
 </template>
-
-<style scoped>
-.btn-logout {
-    padding: 0.5rem 1rem;
-    background-color: #f6f8fa;
-    border: 1px solid rgba(27, 31,35, 0.15);
-    border-radius: 4px;
-    color: #24292e;
-    font-weight: 500;
-    cursor: pointer;
-}
-.btn-logout:hover {
-    background-color: #e1e4e8;
-}
-</style>

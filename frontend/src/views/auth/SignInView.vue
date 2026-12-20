@@ -1,201 +1,131 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { useAuthStore } from '@/stores/auth';
-import SignInButton from '@/components/auth/SignInButton.vue';
-import '@/assets/auth-shared.css';
+import { useRoute, useRouter } from 'vue-router';
+import { GoogleLogin } from 'vue3-google-login';
+import { useIdentityStore } from '@/stores/identity';
 
-const authStore = useAuthStore();
+const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+
+const identityStore = useIdentityStore();
+const router = useRouter();
+const route = useRoute();
 
 const showCredentialsForm = ref(false);
-
+const isSignUpMode = ref(false);
 const identifier = ref('');
 const password = ref('');
-const passwordConfirm = ref('');
-const localError = ref('');
 
-function handleGoogleSuccess(response: any) {
-    localError.value = '';
+function getRedirectPath(): string {
+  const redirect = route.query.redirect;
+  return typeof redirect === 'string' && redirect.startsWith('/') ? redirect : '/';
+}
 
-    if (authStore.requiresGoogleLink) {
-        if (password.value !== passwordConfirm.value) {
-            localError.value = 'Passwords do not match.';
-            return;
-        }
+async function handleGoogleSuccess(response: { credential?: string }) {
+  if (!response.credential) return;
+  try {
+    await identityStore.signInWithGoogle(response.credential);
+    await router.push(getRedirectPath());
+  } catch {
+    // Error is populated on identityStore.error
+  }
+}
+
+async function handleCredentialsSubmit() {
+  if (!identifier.value.trim() || !password.value) return;
+  try {
+    if (isSignUpMode.value) {
+      await identityStore.signupWithCredentials(identifier.value.trim(), password.value);
+    } else {
+      await identityStore.loginWithCredentials(identifier.value.trim(), password.value);
     }
-
-    if (response.credential) authStore.signInWithGoogle(response.credential);
+    await router.push(getRedirectPath());
+  } catch {
+    // Error is populated on identityStore.error
+  }
 }
 
-function handleGoogleError() {
-    authStore.error = 'Google Sign-In initialization failed.';
+async function handleContinueAsGuest() {
+  try {
+    await identityStore.commitGuestPlayer();
+    await router.push('/');
+  } catch {
+    // Error is populated on identityStore.error
+  }
 }
 
-function handleSubmit() {
-    localError.value = '';
-
-    if (authStore.requiresConfirmation) {
-        if (password.value !== passwordConfirm.value) {
-            localError.value = 'Passwords do not match. Please try again.';
-            return;
-        }
-    }
-
-    authStore.signInWithCredentials(identifier.value, password.value);
+function toggleCredentialsForm() {
+  identityStore.clearError();
+  showCredentialsForm.value = !showCredentialsForm.value;
 }
 
-function handleCancel() {
-    authStore.resetAuthState();
-    password.value = '';
-    passwordConfirm.value = '';
-    localError.value = '';
-    showCredentialsForm.value = false;
+function toggleMode() {
+  identityStore.clearError();
+  isSignUpMode.value = !isSignUpMode.value;
 }
 </script>
 
 <template>
-    <div class="auth-wrapper">
-        <div class="auth-card">
-            <h2 class="auth-title">Welcome to PreciseMath</h2>
+  <main class="auth-page">
+    <section class="auth-card">
+      <h1>Sign In</h1>
+      <p class="auth-subtitle">
+        Signing in with Google automatically creates an account if you are new.
+      </p>
 
-            <div v-if="!authStore.requiresGoogleLink" class="oauth-section">
-                <SignInButton
-                    @success="handleGoogleSuccess"
-                    @error="handleGoogleError"
-                    :disabled="authStore.isLoading"
-                />
-                <p class="oauth-hint">One-click access</p>
-            </div>
+      <div v-if="identityStore.error" class="auth-error" role="alert">
+        {{ identityStore.error }}
+      </div>
 
-            <div v-if="!authStore.requiresGoogleLink" class="divider">
-                <span>or</span>
-            </div>
+      <div class="google-wrapper">
+        <GoogleLogin :client-id="googleClientId" :callback="handleGoogleSuccess" />
+      </div>
 
-            <div v-if="authStore.requiresGoogleLink" class="banner-warning">
-                <p><strong>Account Action Required:</strong></p>
-                <p>{{ authStore.error }}</p>
+      <button type="button" class="link-btn" @click="toggleCredentialsForm">
+        {{ showCredentialsForm ? 'Hide username and password form' : 'Use username and password instead' }}
+      </button>
 
-                <div class="form-group" style="margin-top: 1rem;">
-                    <label for="linkPasswordConfirm" style="color: #333;">Confirm Password</label>
-                    <input
-                        id="linkPasswordConfirm"
-                        v-model="passwordConfirm"
-                        type="password"
-                        placeholder="Re-type password to confirm"
-                        :disabled="authStore.isLoading"
-                    />
-                </div>
-
-                <p style="margin-top: 0.5rem; font-size: 0.8rem;">Click below to link your account.</p>
-
-                <div style="display: flex; justify-content: center; margin-bottom: 1rem;">
-                    <SignInButton
-                        @success="handleGoogleSuccess"
-                        @error="handleGoogleError"
-                        :disabled="authStore.isLoading"
-                    />
-                </div>
-
-                <div style="text-align: center; margin-top: 1rem;">
-                    <button
-                        @click="handleCancel"
-                        type="button"
-                        class="button"
-                    >
-                        Cancel
-                    </button>
-                </div>
-            </div>
-
-            <div v-if="authStore.requiresConfirmation" class="banner-warning">
-                <p><strong>Confirm Account Creation:</strong></p>
-                <p>{{ authStore.error }}</p>
-            </div>
-
-            <div v-if="!showCredentialsForm && !authStore.requiresGoogleLink" class="reveal-container">
-                <button
-                    @click="showCredentialsForm = true"
-                    class="text-button"
-                    style="margin-top:0;"
-                >
-                    Use username/email and password instead
-                </button>
-            </div>
-
-            <form v-if="showCredentialsForm && !authStore.requiresGoogleLink" @submit.prevent="handleSubmit" class="auth-form">
-                <div class="form-group">
-                    <label for="identifier">Username or Email</label>
-                    <input
-                        id="identifier"
-                        v-model="identifier"
-                        type="text"
-                        required
-                        placeholder="Enter username or email"
-                        :disabled="authStore.isLoading"
-                    />
-                </div>
-
-                <div class="form-group">
-                    <label for="password">Password</label>
-                    <input
-                        id="password"
-                        v-model="password"
-                        type="password"
-                        required
-                        placeholder="Password"
-                        :disabled="authStore.isLoading"
-                    />
-                </div>
-
-                <div v-if="authStore.requiresConfirmation" class="form-group">
-                    <label for="passwordConfirm">Password Confirmation</label>
-                    <input
-                        id="passwordConfirm"
-                        v-model="passwordConfirm"
-                        type="password"
-                        required
-                        placeholder="Re-type your password"
-                        :disabled="authStore.isLoading"
-                    />
-                </div>
-
-                <button
-                    type="submit"
-                    class="btn-primary"
-                    :disabled="authStore.isLoading"
-                >
-                    {{ authStore.isLoading ? 'Processing...' : 'Continue with username and password' }}
-                </button>
-
-                <button
-                    @click="showCredentialsForm = false"
-                    type="button"
-                    class="text-button"
-                >
-                    Cancel
-                </button>
-            </form>
-
-
-            <p v-if="localError" class="error-banner">
-                {{ localError }}
-            </p>
-
-            <p v-if="authStore.error && !authStore.requiresGoogleLink && !authStore.requiresConfirmation" class="error-banner">
-                {{ authStore.error }}
-            </p>
+      <form v-if="showCredentialsForm" class="credentials-form" @submit.prevent="handleCredentialsSubmit">
+        <div class="field">
+          <label for="identifier">Username or Email</label>
+          <input
+            id="identifier"
+            v-model="identifier"
+            type="text"
+            autocomplete="username"
+            required
+          />
         </div>
-    </div>
-</template>
 
-<style scoped>
-.oauth-hint {
-    font-size: 0.75rem;
-    color: #6a737d;
-    text-align: center;
-    margin-top: 0.75rem;
-}
-.reveal-container {
-    display: flex;
-    justify-content: center;
-}
-</style>
+        <div class="field">
+          <label for="password">Password</label>
+          <input
+            id="password"
+            v-model="password"
+            type="password"
+            :autocomplete="isSignUpMode ? 'new-password' : 'current-password'"
+            required
+          />
+        </div>
+
+        <button type="submit" class="primary-btn" :disabled="identityStore.isLoading">
+          {{ identityStore.isLoading ? 'Please wait...' : (isSignUpMode ? 'Create Account' : 'Sign In') }}
+        </button>
+
+        <button type="button" class="link-btn" @click="toggleMode">
+          {{ isSignUpMode ? 'Already have an account? Sign in' : 'Need an account? Create one' }}
+        </button>
+      </form>
+
+      <div class="guest-section">
+        <button
+          type="button"
+          class="secondary-btn"
+          :disabled="identityStore.isLoading"
+          @click="handleContinueAsGuest"
+        >
+          Continue as Guest
+        </button>
+      </div>
+    </section>
+  </main>
+</template>

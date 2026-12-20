@@ -1,70 +1,83 @@
 import { createRouter, createWebHistory } from 'vue-router';
-import type { RouteRecordRaw } from 'vue-router';
-import { usePlayerStore } from '@/stores/player';
-
-const routes: RouteRecordRaw[] = [
-    {
-        path: '/',
-        component: () => import('@/views/DashboardView.vue'),
-        meta: { requiresPlayer: true },
-    },
-    {
-        path: '/signin',
-        name: 'signin',
-        component: () => import('@/views/auth/SignInView.vue'),
-        meta: { requiresGuest: true },
-    },
-    {
-        path: '/password-reset',
-        name: 'password-reset',
-        component: () => import('@/views/auth/ChangePasswordView.vue'),
-        meta: { requiresAuth: true },
-    },
-    {
-        path: '/delete',
-        name: 'delete',
-        component: () => import('@/views/auth/DeleteAccountView.vue'),
-        meta: { requiresAuth: true },
-    },
-    { 
-        path: '/skill-selector',
-        name: 'skill-selector',
-        component: () => import('@/views/engine/SkillSelectorView.vue'),
-    },
-    {
-        path: '/session',
-        name: 'session',
-        component: () => import('@/views/engine/SessionView.vue'),
-        meta: { requiresPlayer: true },
-    },
-    {
-        path: '/session/:categorySlug/:skillSlug',
-        name: 'session-arena',
-        component: () => import('@/views/engine/SessionView.vue'),
-        props: true,
-        meta: { requiresPlayer: true },
-    },
-    {
-        path: '/dashboard',
-        name: 'performance-dashboard',
-//        component: () => import('@/features/analytics/views/DashboardView.vue'),
-        meta: { requiresPlayer: true },
-    },
-]
+import { useIdentityStore } from '@/stores/identity';
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes,
-})
+  routes: [
+    {
+      path: '/',
+      name: 'home',
+      component: () => import('@/views/HomeView.vue'),
+      meta: { title: 'PreciseMath' },
+    },
+    {
+      path: '/signin',
+      name: 'signin',
+      component: () => import('@/views/auth/SignInView.vue'),
+      meta: { title: 'Sign In — PreciseMath' },
+    },
+    {
+      path: '/assessments',
+      name: 'assessments',
+      component: () => import('@/views/AssessmentsView.vue'),
+      meta: { title: 'Assessments — PreciseMath' },
+    },
+    {
+      path: '/practice',
+      name: 'practice',
+      component: () => import('@/views/PracticeView.vue'),
+      meta: { title: 'Practice — PreciseMath' },
+    },
+    {
+      path: '/session/:category/:skill',
+      name: 'session',
+      component: () => import('@/views/engine/SessionView.vue'),
+      props: true,
+      meta: { title: 'Practice Session — PreciseMath' },
+    },
+    {
+      path: '/profile',
+      name: 'profile',
+      component: () => import('@/views/analytics/ProfileView.vue'),
+      meta: { requiresAuth: true, title: 'Profile — PreciseMath' },
+    },
+    {
+      path: '/change-password',
+      name: 'change-password',
+      component: () => import('@/views/auth/ChangePasswordView.vue'),
+      meta: { requiresAuth: true, title: 'Change Password — PreciseMath' },
+    },
+    {
+      path: '/delete-account',
+      name: 'delete-account',
+      component: () => import('@/views/auth/DeleteAccountView.vue'),
+      meta: { requiresAuth: true, title: 'Delete Account — PreciseMath' },
+    },
+  ],
+});
 
-router.beforeEach((to, from, next) => {
-    const playerStore = usePlayerStore();
+router.beforeEach(async (to) => {
+  const identityStore = useIdentityStore();
 
-    if (to.meta.requiresAuth && !playerStore.isAuthenticated) return next({ name: 'login' });
+  if (!identityStore.isInitialized) {
+    await identityStore.initialize();
+  }
 
-    if (to.meta.requiresGuest && playerStore.isAuthenticated) return next({ name: 'performance-dashboard' });
+  if (to.meta.requiresAuth && !identityStore.isAuthenticated) {
+    return { name: 'signin', query: { redirect: to.fullPath } };
+  }
 
-    next();
-})
+  if (to.name === 'signin' && identityStore.isAuthenticated) {
+    return { name: 'home' };
+  }
 
-export default router
+  return true;
+});
+
+router.afterEach((to) => {
+  if (typeof to.meta.title === 'string') {
+    document.title = to.meta.title;
+  }
+});
+
+export default router;

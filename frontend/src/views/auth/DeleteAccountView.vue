@@ -1,44 +1,56 @@
 <script setup lang="ts">
-import { useAuthStore } from '@/stores/auth';
-import '@/assets/auth-shared.css';
+import { ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { useIdentityStore } from '@/stores/identity';
 
-const authStore = useAuthStore();
+const identityStore = useIdentityStore();
+const router = useRouter();
+
+const confirmChecked = ref(false);
+
+async function handleDelete() {
+  if (!confirmChecked.value) return;
+  try {
+    await identityStore.deleteAccount();
+    await router.push('/signin');
+  } catch {
+    // Error is populated on identityStore.error
+  }
+}
 </script>
 
 <template>
-    <div class="auth-wrapper">
-        <div class="auth-card danger-card">
-            <h2 class="auth-title" style="color: #d73a49;">Delete Account</h2>
+  <main class="auth-page">
+    <section class="auth-card danger-card">
+      <h1>Delete Account</h1>
+      <p class="auth-subtitle">
+        This permanently deletes your login account.
+        Your historical math progress is unlinked and anonymized so it can never be tied back to you.
+      </p>
 
-            <p class="warning-text">
-                Permanently erasing your account.
-                Your personal identifiers will be deleted and not recoverable.
-            </p>
+      <div v-if="identityStore.error" class="auth-error" role="alert">
+        {{ identityStore.error }}
+      </div>
 
-            <div style="margin-top: 1.5rem;">
-                <button
-                    @click="authStore.deleteAccount"
-                        :disabled="authStore.isLoading"
-                        class="btn-danger"
-                        style="width: 100%;"
-                >
-                    {{ authStore.isLoading ? 'Deleting...' : 'I understand, delete my account' }}
-                </button>
-            </div>
+      <label class="confirm-checkbox">
+        <input v-model="confirmChecked" type="checkbox" />
+        I understand this action cannot be undone.
+      </label>
 
-            <p v-if="authStore.error" class="error-banner">
-                {{ authStore.error }}
-            </p>
-        </div>
-    </div>
+      <div class="actions">
+        <button
+          type="button"
+          class="danger-btn"
+          :disabled="!confirmChecked || identityStore.isLoading"
+          @click="handleDelete"
+        >
+          {{ identityStore.isLoading ? 'Deleting...' : 'Delete My Account' }}
+        </button>
+
+        <button type="button" class="link-btn" @click="router.push('/')">
+          Cancel
+        </button>
+      </div>
+    </section>
+  </main>
 </template>
-
-<style scoped>
-.danger-card {
-    border-color: #ffdce0;
-}
-.warning-text {
-    color: #586069;
-    line-height: 1.5;
-}
-</style>
