@@ -1,4 +1,5 @@
 import os
+import uuid
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.db import transaction
 from google.oauth2 import id_token
@@ -34,14 +35,15 @@ def google_signin_view(request):
         raw_email = id_info.get("email")
         if not raw_email:
             return Response({"detail": "No email in Google token."}, status=status.HTTP_400_BAD_REQUEST)
-    except ValueError:
-        return Response({"detail": "Invalid Google token."}, status=status.HTTP_401_UNAUTHORIZED)
+    except ValueError as e:
+        print("Google token verification failed:", e)
+        return Response({"error": "Invalid Google token.", "detail": str(e)}, status=status.HTTP_401_UNAUTHORIZED)
 
     identifier_hash = hash_identifier(raw_email)
     del raw_email
 
     user, _ = User.objects.get_or_create(
-        identifier_hash=identifier_hash, 
+        identifier_hash=identifier_hash,
         defaults={
             "username": identifier_hash,
         },

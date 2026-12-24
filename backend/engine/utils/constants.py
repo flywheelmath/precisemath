@@ -230,7 +230,7 @@ NAMES = [
     "Pythagoras",
     "Quillen",
     "Ramanujan",
-    "Ricci"
+    "Ricci",
     "Riemann",
     "Robinson",
     "Russell",
