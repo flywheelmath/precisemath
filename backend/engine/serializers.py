@@ -15,7 +15,7 @@ class StudentAssessmentItemSerializer(serializers.ModelSerializer):
             "assessment_item_id",
             "order",
             "interaction_type",
-            "calculator_active",
+            "calculators",
             "stimulus",
             "prompt",
             "options",

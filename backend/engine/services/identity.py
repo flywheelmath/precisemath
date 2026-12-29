@@ -1,7 +1,7 @@
 import uuid
 from django.core.exceptions import ObjectDoesNotExist
-from .models import Player
-from .utils.pseudonyms import generate_pseudonym
+from ..models import Player
+from ..utils.pseudonyms import generate_pseudonym
 
 
 def resolve_player(request) -> Player:

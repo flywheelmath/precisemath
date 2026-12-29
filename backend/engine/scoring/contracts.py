@@ -1,4 +1,5 @@
 from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from typing import Any
 
 
@@ -45,7 +46,7 @@ def validate_response_payload(
         if valid_ids:
             unknown = [cid for cid in deduped if cid not in valid_ids]
             if unknown:
-                raise ResponseContractError(f"Unknown choice_ids: {unknwn}.")
+                raise ResponseContractError(f"Unknown choice_ids: {unknown}.")
         return {"type": "sata", "choice_ids": deduped}
 
     if interaction_type == "numerical":
@@ -54,8 +55,11 @@ def validate_response_payload(
             return {"type": "numerical", "value": ""}
         value_str = str(raw_val).strip()
         try:
-            Decimal(value_str)
-        except InvalidOperation:
+            if "/" in value_str:
+                Fraction(value_str)
+            else:
+                Decimal(value_str)
+        except (InvalidOperation, ValueError, ZeroDivisionError):
             raise ResponseContractError(
                 f"Invalid numerical value '{value_str}'."
             )

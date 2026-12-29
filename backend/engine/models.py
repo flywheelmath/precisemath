@@ -39,6 +39,7 @@ class Assessment(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     title = models.JSONField(default=dict)
     item_ids = models.JSONField(default=list)
+    default_calculators = models.JSONField(default=list, blank=True)
     force_fullscreen = models.BooleanField(default=True)
     lock_on_exit = models.BooleanField(default=True)
     time_limit_seconds = models.PositiveIntegerField(null=True, blank=True)
@@ -64,7 +65,7 @@ class AssessmentItem(models.Model):
     item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="placements")
     order = models.PositiveIntegerField(default=0)
     interaction_type = models.CharField(max_length=40, choices=InteractionType.choices)
-    calculator_active = models.BooleanField(default=True)
+    calculators = models.JSONField(default=list, blank=True)
     scoring_strategy = models.CharField(max_length=50, default="exact_match")
     max_points = models.FloatField(default=1.0)
 

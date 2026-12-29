@@ -1,5 +1,6 @@
 import type { DomainClamp, InequalityOp, CompiledEntry } from './types'
 import { compileExpression, type UserFunctionMap } from './evaluator'
+import { latexToExpr } from './latexToExpr'
 
 export function extractDomainClamp(input: string): {
   expr: string
@@ -119,7 +120,9 @@ export function parseAndCompile(
   rawInput: string,
   userFns: UserFunctionMap,
 ): CompiledEntry {
-  const { expr, domain } = extractDomainClamp(rawInput)
+  const { expr: raw, domain } = extractDomainClamp(rawInput)
+
+  const expr = latexToExpr(raw)
   if (!expr) throw new Error('Empty expression')
 
   const { lhs, op, rhs } = splitRelation(expr)

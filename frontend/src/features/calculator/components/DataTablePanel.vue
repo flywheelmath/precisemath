@@ -77,7 +77,7 @@ onMounted(() => {
 
 <template>
   <div
-    class="-table-row"
+    class="bivariate-table-row"
     :class="{ 'is-focused': isFocused }"
     @focusin="isFocused = true"
     @focusout="isFocused = false"
@@ -484,6 +484,7 @@ onMounted(() => {
   line-height: 1;
   cursor: pointer;
   padding-top: 0.35rem;
+  align-self: flex-start;
 }
 
 .row-remove:hover {

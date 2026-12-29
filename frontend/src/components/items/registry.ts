@@ -3,13 +3,13 @@ import type { InteractionType } from '@/domain/items';
 import MultipleChoiceRenderer from './MultipleChoiceRenderer.vue';
 import SelectAllRenderer from './SelectAllRenderer.vue';
 import NumericalInputRenderer from './NumericalInputRenderer.vue';
-import ConstructedResponseRenderer from './ConstructedResponseRenderer.vue';
+import ConstructedResponseEditor from './ConstructedResponseEditor.vue';
 
 export const ITEM_RENDERER_REGISTRY: Partial<Record<InteractionType, Component>> = {
   mc: MultipleChoiceRenderer,
   sata: SelectAllRenderer,
   numerical: NumericalInputRenderer,
-  constructed_response: ConstructedResponseRenderer,
+  constructed_response: ConstructedResponseEditor,
 }
 
 export function getItemRenderer(type: InteractionType): Component | null {

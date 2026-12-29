@@ -21,10 +21,9 @@ const emit = defineEmits<{
 const mfRef = ref<MathfieldElement | null>(null)
 const isFocused = ref(false)
 
-function onInput(): void {
-  const el = mfRef.value
-  if (!el) return
-  emit('update:raw', latexToExpr(el.value))
+function onInput(e: Event): void {
+  const mf = e.target as MathfieldElement
+  emit('update:raw', mf.value)
 }
 
 function onFocus(): void {
@@ -47,7 +46,6 @@ defineExpose({
   focus: () => mfRef.value?.focus(),
 })
 
-// Keep MathLive in sync if raw is populated externally (e.g. "Copy to expression")
 watch(
   () => props.entry.raw,
   (val) => {

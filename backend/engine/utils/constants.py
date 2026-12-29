@@ -253,3 +253,5 @@ NAMES = [
     "Weyl",
     "Wiles",
 ]
+
+CALCULATOR_TYPES = ("four_function", "scientific", "graphing")

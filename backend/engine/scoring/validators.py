@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from fractions import Fraction
 from typing import Any, Callable
 
 
@@ -30,12 +31,18 @@ def score_sata_partial_credit(player_resp: Any, correct_resp: Any, max_points: f
     return ScoreResult(score=round(raw_score, 4), max_points=max_points)
 
 
+def _to_float(val: Any) -> float:
+    s = str(val).strip()
+    if "/" in s:
+        return float(Fraction(s))
+    return float(s)
+
 def score_numerical_tolerance(player_resp: Any, correct_resp: Any, max_points: float) -> ScoreResult:
     try:
-        actual = float(player_resp.get("value"))
-        target = float(correct_resp.get("value"))
+        actual = _to_float(player_resp.get("value"))
+        target = _to_float(correct_resp.get("value"))
         tol = float(correct_resp.get("tolerance", 1e-6))
-    except (TypeError, ValueError, AttributeError):
+    except (TypeError, ValueError, ZeroDivisionError, AttributeError):
         return ScoreResult(score=0.0, max_points=max_points)
 
     return ScoreResult(score=max_points if abs(actual - target) <= tol else 0.0, max_points=max_points)

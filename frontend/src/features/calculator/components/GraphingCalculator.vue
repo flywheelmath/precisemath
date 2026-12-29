@@ -1,37 +1,26 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { MathfieldElement } from 'mathlive'
 import { parseAndCompile } from '../core/parser'
 import { fitRegression } from '../core/regression'
 import {
-  DEFAULT_VIEWPORT,
   EXPR_PALETTE,
   type CalcItem,
   type DataPoint,
   type ExpressionEntry,
   type RegressionModel,
   type TableEntry,
-  type TracePoint,
-  type Viewport,
 } from '../core/types'
 import type { UserFunctionMap } from '../core/evaluator'
-import {
-  computeKeyPoints,
-  renderGraph,
-  type KeyPoint,
-  type RenderableItem,
-} from '../renderer/canvasRenderer'
+import type { RenderableItem } from '../renderer/canvasRenderer'
+import { useFloatingWindow } from '../composables/useFloatingWindow'
+import GraphCanvas from './GraphCanvas.vue'
 import ExpressionRow from './ExpressionRow.vue'
 import DataTablePanel from './DataTablePanel.vue'
 import CalculatorKeyboard from './CalculatorKeyboard.vue'
 
-const props = defineProps<{
-  open: boolean
-}>()
-
-const emit = defineEmits<{
-  (e: 'close'): void
-}>()
+const props = defineProps<{ open: boolean }>()
+const emit = defineEmits<{ (e: 'close'): void }>()
 
 let nextId = 1
 const genId = () => `calc_${nextId++}`
@@ -42,7 +31,7 @@ const items = ref<CalcItem[]>([
     data: {
       id: genId(),
       raw: '',
-      color: EXPR_PALETTE[0],
+      color: EXPR_PALETTE[0]!,
       visible: true,
       error: null,
       numericValue: null,
@@ -51,25 +40,17 @@ const items = ref<CalcItem[]>([
   },
 ])
 
-const viewport = reactive<Viewport>({ ...DEFAULT_VIEWPORT })
-
-// Floating panel geometry
-const pos = reactive({ x: 80, y: 80 })
-const size = reactive({ w: 760, h: 480 })
-const dragState = ref<{ startX: number; startY: number; origX: number; origY: number } | null>(null)
-const resizeState = ref<{ startX: number; startY: number; origW: number; origH: number } | null>(null)
-
-// Canvas state
-const canvasRef = ref<HTMLCanvasElement | null>(null)
-const panState = ref<{ startX: number; startY: number; origVp: Viewport } | null>(null)
-const trace = ref<TracePoint | null>(null)
-const keyPoints = ref<KeyPoint[]>([])
+const graphCanvasRef = ref<InstanceType<typeof GraphCanvas> | null>(null)
+const { pos, size, startDrag, startResize } = useFloatingWindow({
+  onResize: () => graphCanvasRef.value?.draw(),
+})
 
 // Keyboard & focus state
 const showKeyboard = ref(false)
 const activeMathField = ref<MathfieldElement | null>(null)
 const exprRowRefs = new Map<string, { focus: () => void }>()
 
+// Desmos-style "+" dropdown menu state
 const addMenuOpen = ref(false)
 const addMenuRef = ref<HTMLElement | null>(null)
 
@@ -103,7 +84,7 @@ function onFocusMathField(el: MathfieldElement): void {
 
 function toggleKeyboard(): void {
   showKeyboard.value = !showKeyboard.value
-  requestAnimationFrame(draw)
+  requestAnimationFrame(() => graphCanvasRef.value?.draw())
 }
 
 function getActiveInput(): HTMLInputElement | null {
@@ -121,8 +102,7 @@ function kbInsert(text: string, cursorOffset = 0): void {
   if (!input) return
   const start = input.selectionStart ?? input.value.length
   const end = input.selectionEnd ?? input.value.length
-  const next = input.value.slice(0, start) + text + input.value.slice(end)
-  input.value = next
+  input.value = input.value.slice(0, start) + text + input.value.slice(end)
   const caret = start + text.length + cursorOffset
   input.setSelectionRange(caret, caret)
   input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -153,8 +133,8 @@ function kbMoveCursor(delta: -1 | 1): void {
   }
   const input = getActiveInput()
   if (!input) return
-  const posIdx = input.selectionStart ?? 0
-  const next = Math.max(0, Math.min(input.value.length, posIdx + delta))
+  const idx = input.selectionStart ?? 0
+  const next = Math.max(0, Math.min(input.value.length, idx + delta))
   input.setSelectionRange(next, next)
 }
 
@@ -172,57 +152,6 @@ function kbEnter(): void {
   addExpression()
 }
 
-// Drag & Resize
-function clampPosition(): void {
-  pos.x = Math.max(8, Math.min(pos.x, window.innerWidth - 180))
-  pos.y = Math.max(8, Math.min(pos.y, window.innerHeight - 60))
-}
-
-function startDrag(e: PointerEvent): void {
-  dragState.value = { startX: e.clientX, startY: e.clientY, origX: pos.x, origY: pos.y }
-  window.addEventListener('pointermove', onDragMove)
-  window.addEventListener('pointerup', stopDrag)
-}
-
-function onDragMove(e: PointerEvent): void {
-  if (!dragState.value) return
-  pos.x = dragState.value.origX + (e.clientX - dragState.value.startX)
-  pos.y = dragState.value.origY + (e.clientY - dragState.value.startY)
-  clampPosition()
-}
-
-function stopDrag(): void {
-  dragState.value = null
-  window.removeEventListener('pointermove', onDragMove)
-  window.removeEventListener('pointerup', stopDrag)
-}
-
-function startResize(e: PointerEvent): void {
-  resizeState.value = { startX: e.clientX, startY: e.clientY, origW: size.w, origH: size.h }
-  window.addEventListener('pointermove', onResizeMove)
-  window.addEventListener('pointerup', stopResize)
-}
-
-function onResizeMove(e: PointerEvent): void {
-  if (!resizeState.value) return
-  size.w = Math.max(
-    460,
-    Math.min(window.innerWidth - pos.x - 8, resizeState.value.origW + (e.clientX - resizeState.value.startX)),
-  )
-  size.h = Math.max(
-    320,
-    Math.min(window.innerHeight - pos.y - 8, resizeState.value.origH + (e.clientY - resizeState.value.startY)),
-  )
-  draw()
-}
-
-function stopResize(): void {
-  resizeState.value = null
-  window.removeEventListener('pointermove', onResizeMove)
-  window.removeEventListener('pointerup', stopResize)
-}
-
-// Computation & Rendering
 function validPoints(table: TableEntry): DataPoint[] {
   const out: DataPoint[] = []
   for (const r of table.rows) {
@@ -232,6 +161,10 @@ function validPoints(table: TableEntry): DataPoint[] {
     if (Number.isFinite(x) && Number.isFinite(y)) out.push({ x, y })
   }
   return out
+}
+
+function redraw(): void {
+  graphCanvasRef.value?.draw()
 }
 
 function recomputeAll(): void {
@@ -247,16 +180,13 @@ function recomputeAll(): void {
     try {
       const compiled = parseAndCompile(entry.raw, userFns)
       entry.compiled = compiled
-      if (compiled.kind === 'function_def') {
-        userFns[compiled.name] = compiled.fn
-      } else if (compiled.kind === 'numeric') {
-        entry.numericValue = compiled.value
-      }
+      if (compiled.kind === 'function_def') userFns[compiled.name] = compiled.fn
+      else if (compiled.kind === 'numeric') entry.numericValue = compiled.value
     } catch (err: any) {
       entry.error = err?.message ?? 'Invalid expression'
     }
   }
-  draw()
+  redraw()
 }
 
 const renderables = computed<RenderableItem[]>(() => {
@@ -290,9 +220,7 @@ const renderables = computed<RenderableItem[]>(() => {
       const t = item.data
       if (!t.visible) continue
       const pts = validPoints(t)
-      if (pts.length > 0) {
-        out.push({ kind: 'scatter', id: t.id, color: t.color, points: pts })
-      }
+      if (pts.length > 0) out.push({ kind: 'scatter', id: t.id, color: t.color, points: pts })
       if (t.regression) {
         out.push({
           kind: 'explicit',
@@ -303,15 +231,11 @@ const renderables = computed<RenderableItem[]>(() => {
           domain: null,
         })
         if (t.showResiduals && pts.length > 0) {
-          const resPts = pts.map((p) => ({
-            x: p.x,
-            y: p.y - t.regression!.evaluate(p.x),
-          }))
           out.push({
             kind: 'scatter',
             id: `${t.id}_res`,
             color: '#0f172a',
-            points: resPts,
+            points: pts.map((p) => ({ x: p.x, y: p.y - t.regression!.evaluate(p.x) })),
           })
         }
       }
@@ -320,132 +244,6 @@ const renderables = computed<RenderableItem[]>(() => {
   return out
 })
 
-function draw(): void {
-  const canvas = canvasRef.value
-  if (!canvas) return
-  const rect = canvas.getBoundingClientRect()
-  if (rect.width === 0 || rect.height === 0) return
-
-  const dpr = window.devicePixelRatio || 1
-  if (
-    canvas.width !== Math.round(rect.width * dpr) ||
-    canvas.height !== Math.round(rect.height * dpr)
-  ) {
-    canvas.width = Math.round(rect.width * dpr)
-    canvas.height = Math.round(rect.height * dpr)
-  }
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-
-  keyPoints.value = computeKeyPoints(renderables.value, viewport)
-  renderGraph(ctx, rect.width, rect.height, viewport, renderables.value, trace.value, keyPoints.value)
-}
-
-// Canvas Pan / Zoom / Trace
-function onCanvasPointerDown(e: PointerEvent): void {
-  panState.value = { startX: e.clientX, startY: e.clientY, origVp: { ...viewport } }
-  ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
-}
-
-function onCanvasPointerMove(e: PointerEvent): void {
-  const canvas = canvasRef.value
-  if (!canvas) return
-  const rect = canvas.getBoundingClientRect()
-
-  if (panState.value) {
-    const dxPx = e.clientX - panState.value.startX
-    const dyPx = e.clientY - panState.value.startY
-    const { origVp } = panState.value
-    const xSpan = origVp.xMax - origVp.xMin
-    const ySpan = origVp.yMax - origVp.yMin
-    viewport.xMin = origVp.xMin - (dxPx / rect.width) * xSpan
-    viewport.xMax = origVp.xMax - (dxPx / rect.width) * xSpan
-    viewport.yMin = origVp.yMin + (dyPx / rect.height) * ySpan
-    viewport.yMax = origVp.yMax + (dyPx / rect.height) * ySpan
-    trace.value = null
-    draw()
-    return
-  }
-
-  const mousePxX = e.clientX - rect.left
-  const mousePxY = e.clientY - rect.top
-  const toScreenX = (x: number) => ((x - viewport.xMin) / (viewport.xMax - viewport.xMin)) * rect.width
-  const toScreenY = (y: number) =>
-    rect.height - ((y - viewport.yMin) / (viewport.yMax - viewport.yMin)) * rect.height
-
-  // 1. Snap to nearest key point (intercept / intersection) within 14px
-  const snapRadiusPx = 14
-  let snapped: TracePoint | null = null
-  let bestPxDist = snapRadiusPx
-  for (const kp of keyPoints.value) {
-    const dist = Math.hypot(toScreenX(kp.x) - mousePxX, toScreenY(kp.y) - mousePxY)
-    if (dist < bestPxDist) {
-      bestPxDist = dist
-      snapped = { x: kp.x, y: kp.y, color: '#0f172a' }
-    }
-  }
-  if (snapped) {
-    trace.value = snapped
-    draw()
-    return
-  }
-
-  // 2. Otherwise trace nearest explicit curve
-  const mouseX =
-    viewport.xMin + (mousePxX / rect.width) * (viewport.xMax - viewport.xMin)
-  const mouseY =
-    viewport.yMax - (mousePxY / rect.height) * (viewport.yMax - viewport.yMin)
-  let best: TracePoint | null = null
-  let bestDist = Infinity
-  for (const r of renderables.value) {
-    if (r.kind !== 'explicit') continue
-    const y = r.fn(mouseX)
-    if (!Number.isFinite(y)) continue
-    const dist = Math.abs(y - mouseY)
-    if (dist < bestDist) {
-      bestDist = dist
-      best = { x: mouseX, y, color: r.color }
-    }
-  }
-  const threshold = (viewport.yMax - viewport.yMin) * 0.08
-  trace.value = best && bestDist < threshold ? best : null
-  draw()
-}
-
-function onCanvasPointerUp(): void {
-  panState.value = null
-}
-
-function onCanvasPointerLeave(): void {
-  trace.value = null
-  panState.value = null
-  draw()
-}
-
-function onCanvasWheel(e: WheelEvent): void {
-  e.preventDefault()
-  const canvas = canvasRef.value
-  if (!canvas) return
-  const rect = canvas.getBoundingClientRect()
-  const factor = e.deltaY > 0 ? 1.15 : 1 / 1.15
-  const cx =
-    viewport.xMin + ((e.clientX - rect.left) / rect.width) * (viewport.xMax - viewport.xMin)
-  const cy =
-    viewport.yMax - ((e.clientY - rect.top) / rect.height) * (viewport.yMax - viewport.yMin)
-  viewport.xMin = cx + (viewport.xMin - cx) * factor
-  viewport.xMax = cx + (viewport.xMax - cx) * factor
-  viewport.yMin = cy + (viewport.yMin - cy) * factor
-  viewport.yMax = cy + (viewport.yMax - cy) * factor
-  draw()
-}
-
-function resetView(): void {
-  Object.assign(viewport, DEFAULT_VIEWPORT)
-  draw()
-}
-
-// Item Actions
 function addExpression(raw = ''): string {
   const newId = genId()
   items.value.push({
@@ -476,13 +274,11 @@ function updateRaw(entry: ExpressionEntry, raw: string): void {
 async function handleExpressionEnter(currentId: string): Promise<void> {
   const idx = items.value.findIndex((i) => i.data.id === currentId)
   const next = items.value[idx + 1]
-
   if (next && next.kind === 'expression' && next.data.raw.trim() === '') {
     await nextTick()
     exprRowRefs.get(next.data.id)?.focus()
     return
   }
-
   const newId = genId()
   items.value.splice(idx + 1, 0, {
     kind: 'expression',
@@ -502,20 +298,18 @@ async function handleExpressionEnter(currentId: string): Promise<void> {
 
 function toggleItemVisible(item: CalcItem): void {
   item.data.visible = !item.data.visible
-  draw()
+  redraw()
 }
 
 function cycleColor(entry: ExpressionEntry): void {
   const idx = EXPR_PALETTE.indexOf(entry.color as (typeof EXPR_PALETTE)[number])
   entry.color = EXPR_PALETTE[(idx + 1) % EXPR_PALETTE.length]!
-  draw()
+  redraw()
 }
 
 function removeItem(id: string): void {
   items.value = items.value.filter((i) => i.data.id !== id)
-  if (items.value.length === 0) {
-    addExpression()
-  }
+  if (items.value.length === 0) addExpression()
   recomputeAll()
 }
 
@@ -534,13 +328,12 @@ function addTable(): void {
       showResiduals: false,
     },
   })
-  draw()
+  redraw()
 }
 
 function updateTableRegression(table: TableEntry): void {
-  const pts = validPoints(table)
-  table.regression = table.model ? fitRegression(pts, table.model) : null
-  draw()
+  table.regression = table.model ? fitRegression(validPoints(table), table.model) : null
+  redraw()
 }
 
 function setTableModel(table: TableEntry, model: RegressionModel | null): void {
@@ -551,21 +344,17 @@ function setTableModel(table: TableEntry, model: RegressionModel | null): void {
 watch(
   () => props.open,
   (isOpen) => {
-    if (isOpen) requestAnimationFrame(draw)
+    if (isOpen) requestAnimationFrame(redraw)
   },
 )
 
 onMounted(() => {
   document.addEventListener('mousedown', onClickOutsideAddMenu)
-  window.addEventListener('resize', clampPosition)
   recomputeAll()
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('mousedown', onClickOutsideAddMenu)
-  window.removeEventListener('resize', clampPosition)
-  stopDrag()
-  stopResize()
 })
 </script>
 
@@ -573,18 +362,12 @@ onBeforeUnmount(() => {
   <section
     v-show="open"
     class="calc-window"
-    :style="{
-      left: `${pos.x}px`,
-      top: `${pos.y}px`,
-      width: `${size.w}px`,
-      height: `${size.h}px`,
-    }"
+    :style="{ left: `${pos.x}px`, top: `${pos.y}px`, width: `${size.w}px`, height: `${size.h}px` }"
   >
     <header class="calc-titlebar" @pointerdown="startDrag">
       <span class="calc-title">Graphing Calculator</span>
       <div class="calc-title-actions" @pointerdown.stop>
-        <button type="button" class="tb-btn" @click="resetView">Reset View</button>
-        <button type="button" class="tb-btn" @click="emit('close')">Hide</button>
+        <button type="button" class="tb-btn" @click="emit('close')">&times;</button>
       </div>
     </header>
 
@@ -605,22 +388,11 @@ onBeforeUnmount(() => {
             </button>
 
             <div v-if="addMenuOpen" class="add-popover" role="menu">
-              <button
-                type="button"
-                class="add-popover-item"
-                role="menuitem"
-                @click="handleAddExpression"
-              >
+              <button type="button" class="add-popover-item" role="menuitem" @click="handleAddExpression">
                 <span class="add-icon-math"><em>f</em>(<em>x</em>)</span>
                 <span>expression</span>
               </button>
-
-              <button
-                type="button"
-                class="add-popover-item"
-                role="menuitem"
-                @click="handleAddTable"
-              >
+              <button type="button" class="add-popover-item" role="menuitem" @click="handleAddTable">
                 <svg class="add-icon-svg" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
                   <rect x="2" y="3" width="16" height="14" rx="1" fill="none" stroke="currentColor" stroke-width="1.3" />
                   <rect x="2" y="3" width="16" height="4" fill="currentColor" />
@@ -654,7 +426,7 @@ onBeforeUnmount(() => {
               @add-row="item.data.rows.push({ x: '', y: '' })"
               @remove-row="(r) => { item.data.rows.splice(r, 1); updateTableRegression(item.data) }"
               @set-model="(m) => setTableModel(item.data, m)"
-              @toggle-residuals="item.data.showResiduals = !item.data.showResiduals; draw()"
+              @toggle-residuals="item.data.showResiduals = !item.data.showResiduals; redraw()"
               @copy-equation="(eq) => addExpression(eq)"
               @remove-table="removeItem(item.data.id)"
             />
@@ -662,17 +434,7 @@ onBeforeUnmount(() => {
         </div>
       </aside>
 
-      <div class="calc-canvas-wrap">
-        <canvas
-          ref="canvasRef"
-          class="calc-canvas"
-          @pointerdown="onCanvasPointerDown"
-          @pointermove="onCanvasPointerMove"
-          @pointerup="onCanvasPointerUp"
-          @pointerleave="onCanvasPointerLeave"
-          @wheel="onCanvasWheel"
-        />
-      </div>
+      <GraphCanvas ref="graphCanvasRef" :renderables="renderables" />
     </div>
 
     <CalculatorKeyboard
@@ -871,20 +633,6 @@ onBeforeUnmount(() => {
 .sidebar-scroll {
   flex: 1;
   overflow-y: auto;
-}
-
-.calc-canvas-wrap {
-  flex: 1;
-  position: relative;
-  min-width: 0;
-  background: #ffffff;
-}
-
-.calc-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-  cursor: crosshair;
 }
 
 .calc-resize-handle {

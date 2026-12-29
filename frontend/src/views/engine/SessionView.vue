@@ -10,15 +10,16 @@ import {
   type SessionState,
 } from '@/domain/sessionMachine'
 import type { PlayerResponsePayload } from '@/domain/items'
-import { isResponseComplete } from '@/domain/items';
+import { isResponseComplete } from '@/domain/items'
 import { getItemRenderer } from '@/components/items/registry'
 import { lockAttempt, saveItemResponse, startAttempt, submitAttempt } from '@/services/engineApi'
 import { localizeContent } from '@/utils/localizeContent'
 import type { SupportedLocale } from '@/i18n'
-import { useExamLock } from '@/composables/useExamLock';
-import type { ExamLockPolicy } from '@/domain/examLockPolicy';
-
-import { GraphingCalculator } from '@/features/calculator';
+import { useExamLock } from '@/composables/useExamLock'
+import type { ExamLockPolicy } from '@/domain/examLockPolicy'
+import { FourFunctionCalculator } from '@/features/calculator'
+import { ScientificCalculator } from '@/features/calculator'
+import { GraphingCalculator } from '@/features/calculator'
 
 const route = useRoute()
 const { locale, t } = useI18n()
@@ -42,9 +43,29 @@ const isSavingCurrent = computed(() => {
   return Boolean(state.value.savingIds[currentItem.value.assessment_item_id])
 })
 
-const isCalculatorAllowed = computed(() =>
-  Boolean(currentItem.value?.calculator_active),
+type CalculatorType = 'four_function' | 'scientific' | 'graphing'
+
+const CALC_LABELS: Record<CalculatorType, string> = {
+  four_function: 'Basic Calculator',
+  scientific: 'Scientific Calculator',
+  graphing: 'Graphing Calculator',
+}
+
+const availableCalculators = computed<CalculatorType[]>(() =>
+  currentItem.value?.calculators ?? [],
 )
+
+const activeCalculator = ref<CalculatorType | null>(null);
+
+function toggleCalculator(type: CalculatorType): void {
+  activeCalculator.value = activeCalculator.value === type ? null : type
+}
+
+watch(availableCalculators, (allowed) => {
+  if (activeCalculator.value && !allowed.includes(activeCalculator.value)) {
+    activeCalculator.value = null
+  }
+});
 
 const isFirst = computed(() => state.value.currentIndex === 0)
 const isLast = computed(
@@ -54,19 +75,65 @@ const isReadOnly = computed(() => state.value.status !== 'active')
 
 const canLeaveCurrentItem = computed(() =>
   state.value.status !== 'active' || isResponseComplete(currentResponse.value),
-);
+)
 
 const examPolicy = ref<ExamLockPolicy>({
-  forceFullScreen: true,
+  forceFullscreen: true,
   lockOnExit: true,
-});
+})
 
 const isSessionActive = computed(() =>
   state.value.status === 'active' || state.value.status === 'review',
-);
+)
 
 const lockWarning = ref<{ reason: string; secondsLeft: number } | null>(null)
 let lockCountdownTimer: number | null = null
+
+// --- Debounced autosave for typing-heavy interaction types ---
+const DEBOUNCED_TYPES = new Set(['constructed_response', 'numerical'])
+const SAVE_DEBOUNCE_MS = 700
+
+let pendingSaveTimer: number | null = null
+let pendingSave: {
+  attemptId: string
+  assessmentItemId: string
+  itemId: string
+  payload: PlayerResponsePayload
+} | null = null
+
+function clearPendingSaveTimer(): void {
+  if (pendingSaveTimer !== null) {
+    window.clearTimeout(pendingSaveTimer)
+    pendingSaveTimer = null
+  }
+}
+
+function flushPendingSave(): void {
+  clearPendingSaveTimer()
+  if (!pendingSave) return
+  const toSave = pendingSave
+  pendingSave = null
+  void runEffect({
+    type: 'SAVE_RESPONSE',
+    attemptId: toSave.attemptId,
+    assessmentItemId: toSave.assessmentItemId,
+    itemId: toSave.itemId,
+    payload: toSave.payload,
+  })
+}
+
+function scheduleDebouncedSave(
+  attemptId: string,
+  assessmentItemId: string,
+  itemId: string,
+  payload: PlayerResponsePayload,
+): void {
+  clearPendingSaveTimer()
+  pendingSave = { attemptId, assessmentItemId, itemId, payload }
+  pendingSaveTimer = window.setTimeout(() => {
+    flushPendingSave()
+  }, SAVE_DEBOUNCE_MS)
+}
 
 function clearLockWarning(shouldResetLatch = false): void {
   if (lockCountdownTimer !== null) {
@@ -80,6 +147,7 @@ function clearLockWarning(shouldResetLatch = false): void {
 }
 
 async function commitLock(reason: string): Promise<void> {
+  flushPendingSave()
   clearLockWarning(false)
   const attemptId = state.value.attemptId
   dispatch({ type: 'LOCK_DETECTED', reason })
@@ -96,7 +164,6 @@ function startLockGraceWindow(reason: string): void {
 
   lockWarning.value = { reason, secondsLeft: 3 }
   lockCountdownTimer = window.setInterval(() => {
-    // Cancel if student came back inside the 3-second buffer
     const backInWindow = document.visibilityState === 'visible' && document.hasFocus()
     const fullscreenOk = !examPolicy.value.forceFullscreen || isFullscreen.value
     if (backInWindow && fullscreenOk) {
@@ -116,10 +183,12 @@ function startLockGraceWindow(reason: string): void {
 const { isFullscreen, requestFullscreen, resetLatch } = useExamLock({
   policy: examPolicy,
   isActive: isSessionActive,
-  onLock: (reason) => { startLockGraceWindow(reason) }
-});
+  onLock: (reason) => {
+    startLockGraceWindow(reason)
+  },
+})
 
-const showCalculator = ref(false);
+const showCalculator = ref(false)
 
 function dispatch(event: SessionEvent): void {
   const { state: nextState, effects } = transitionSession(state.value, event)
@@ -205,14 +274,62 @@ async function loadSession(): Promise<void> {
   }
 }
 
+function isPartialNumeric(payload: PlayerResponsePayload): boolean {
+  if (payload.type !== 'numerical') return false
+  const s = String(payload.value ?? '').trim()
+  if (!s) return false
+  return s === '-' || s === '.' || s === '-.' || s.endsWith('/')
+}
+
 function onResponseUpdate(payload: PlayerResponsePayload): void {
-  if (!currentItem.value) return
+  const item = currentItem.value
+  if (!item) return
+
+  if (DEBOUNCED_TYPES.has(item.interaction_type)) {
+    state.value = {
+      ...state.value,
+      responses: {
+        ...state.value.responses,
+        [item.assessment_item_id]: payload,
+      },
+    }
+    if (isPartialNumeric(payload)) {
+      clearPendingSaveTimer()
+      pendingSave = null
+      return
+    }
+    if (state.value.attemptId && state.value.status === 'active') {
+      scheduleDebouncedSave(
+        state.value.attemptId,
+        item.assessment_item_id,
+        item.id,
+        payload,
+      )
+    }
+    return
+  }
+
   dispatch({
     type: 'RESPONSE_CHANGED',
-    assessmentItemId: currentItem.value.assessment_item_id,
-    itemId: currentItem.value.id,
+    assessmentItemId: item.assessment_item_id,
+    itemId: item.id,
     payload,
   })
+}
+
+function goToIndex(index: number): void {
+  flushPendingSave()
+  dispatch({ type: 'NAVIGATE', index })
+}
+
+function openReview(): void {
+  flushPendingSave()
+  dispatch({ type: 'OPEN_REVIEW' })
+}
+
+function submitFinal(): void {
+  flushPendingSave()
+  dispatch({ type: 'REQUEST_SUBMIT' })
 }
 
 function blockClipboard(e: Event): void {
@@ -226,13 +343,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  flushPendingSave()
   clearLockWarning()
-})
-
-watch(isCalculatorAllowed, (allowed) => {
-  if (!allowed) {
-    showCalculator.value = false
-  }
 })
 </script>
 
@@ -242,7 +354,7 @@ watch(isCalculatorAllowed, (allowed) => {
     <strong>{{ lockWarning.secondsLeft }}s</strong>.
   </div>
 
-  <main 
+  <main
     class="session-shell"
     :class="{ 'no-select': isSessionActive }"
     @copy="blockClipboard"
@@ -266,7 +378,10 @@ watch(isCalculatorAllowed, (allowed) => {
       <p>{{ t('engine.askTeacherToUnlock') }}</p>
     </div>
 
-    <section v-else-if="examPolicy.forceFullscreen && !isFullscreen && state.status === 'active'" class="session-banner">
+    <section
+      v-else-if="examPolicy.forceFullscreen && !isFullscreen && state.status === 'active'"
+      class="session-banner"
+    >
       <p>This assessment requires full-screen mode.</p>
       <button type="button" class="nav-btn primary" @click="requestFullscreen">
         Enter Full Screen &amp; Begin
@@ -276,7 +391,7 @@ watch(isCalculatorAllowed, (allowed) => {
     <section v-else-if="state.status === 'review'" class="review-panel">
       <h2>{{ t('engine.reviewTitle') }}</h2>
       <p class="review-subtitle">{{ t('engine.reviewSubtitle') }}</p>
-   
+
       <ul class="review-list">
         <li
           v-for="(item, idx) in state.items"
@@ -301,7 +416,7 @@ watch(isCalculatorAllowed, (allowed) => {
           </button>
         </li>
       </ul>
-   
+
       <footer class="session-footer">
         <button
           type="button"
@@ -310,11 +425,11 @@ watch(isCalculatorAllowed, (allowed) => {
         >
           {{ t('common.back') }}
         </button>
-   
+
         <button
           type="button"
           class="nav-btn primary"
-          @click="dispatch({ type: 'REQUEST_SUBMIT' })"
+          @click="submitFinal"
         >
           {{ t('engine.submitFinal') }}
         </button>
@@ -323,47 +438,59 @@ watch(isCalculatorAllowed, (allowed) => {
 
     <template v-else-if="currentItem">
       <header class="session-header">
-        <span>
-          {{
-            t('engine.questionOf', {
-              current: state.currentIndex + 1,
-              total: state.items.length,
-            })
-          }}
-        </span>
-        <button
-          v-if="isCalculatorAllowed"
-          type="button"
-          class="nav-btn calc-toggle-btn"
-          :class="{ primary: showCalculator }"
-          :aria-label="showCalculator ? 'Hide Calculator' : 'Open Calculator'"
-          :title="showCalculator ? 'Hide Calculator' : 'Calculator'"
-          @click="showCalculator = !showCalculator"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
+        <div class="header-left">
+          <span>
+            {{
+              t('engine.questionOf', {
+                current: state.currentIndex + 1,
+                total: state.items.length,
+              })
+            }}
+          </span>
+          <span class="save-indicator">
+            {{ isSavingCurrent ? t('common.loading') : t('engine.responseSaved') }}
+          </span>
+        </div>
+
+
+        <div v-if="availableCalculators.length" class="calc-toggle-group">
+          <div
+            v-for="calc in availableCalculators"
+            :key="calc"
+            class="calc-toggle-item"
           >
-            <rect x="4" y="2" width="16" height="20" rx="2" />
-            <rect x="7" y="5" width="10" height="4" rx="0.5" fill="currentColor" opacity="0.25" />
-            <circle cx="8" cy="13" r="0.9" fill="currentColor" stroke="none" />
-            <circle cx="12" cy="13" r="0.9" fill="currentColor" stroke="none" />
-            <circle cx="16" cy="13" r="0.9" fill="currentColor" stroke="none" />
-            <circle cx="8" cy="17" r="0.9" fill="currentColor" stroke="none" />
-            <circle cx="12" cy="17" r="0.9" fill="currentColor" stroke="none" />
-            <line x1="16" y1="15.5" x2="16" y2="18.5" stroke-width="2" />
-          </svg>
-        </button>
-        <span class="save-indicator">
-          {{ isSavingCurrent ? t('common.loading') : t('engine.responseSaved') }}
-        </span>
+            <button
+              type="button"
+              class="nav-btn calc-toggle-btn"
+              :class="{ primary: activeCalculator === calc }"
+              :aria-label="`${activeCalculator === calc ? 'Hide' : 'Open'} ${CALC_LABELS[calc]}`"
+              :title="CALC_LABELS[calc]"
+              @click="toggleCalculator(calc)"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="4" y="2" width="16" height="20" rx="2" />
+                <rect x="7" y="5" width="10" height="4" rx="0.5" fill="currentColor" opacity="0.25" />
+                <circle cx="8" cy="13" r="0.9" fill="currentColor" stroke="none" />
+                <circle cx="12" cy="13" r="0.9" fill="currentColor" stroke="none" />
+                <circle cx="16" cy="13" r="0.9" fill="currentColor" stroke="none" />
+                <circle cx="8" cy="17" r="0.9" fill="currentColor" stroke="none" />
+                <circle cx="12" cy="17" r="0.9" fill="currentColor" stroke="none" />
+                <line x1="16" y1="15.5" x2="16" y2="18.5" stroke-width="2" />
+              </svg>
+            </button>
+            <span class="calc-toggle-label">{{ CALC_LABELS[calc] }}</span>
+          </div>
+        </div>
       </header>
 
       <div v-if="state.errorMessage" class="session-banner error">
@@ -383,6 +510,7 @@ watch(isCalculatorAllowed, (allowed) => {
           :locale="currentLocale"
           :disabled="isReadOnly"
           @update:model-value="onResponseUpdate"
+          @blur="flushPendingSave"
         />
         <p v-else class="unsupported-note">
           Unsupported interaction type: {{ currentItem.interaction_type }}
@@ -392,36 +520,40 @@ watch(isCalculatorAllowed, (allowed) => {
       <p v-if="!canLeaveCurrentItem" class="guard-note">
         {{ t('engine.responseRequired') }}
       </p>
-   
+
       <footer class="session-footer">
         <button
           type="button"
           class="nav-btn"
           :disabled="isFirst || !canLeaveCurrentItem"
-          @click="dispatch({ type: 'NAVIGATE', index: state.currentIndex - 1 })"
+          @click="goToIndex(state.currentIndex - 1)"
         >
           {{ t('common.back') }}
         </button>
-   
+
         <button
           type="button"
           class="nav-btn primary"
           :disabled="!canLeaveCurrentItem"
-          @click="
-            isLast
-              ? dispatch({ type: 'OPEN_REVIEW' })
-              : dispatch({ type: 'NAVIGATE', index: state.currentIndex + 1 })
-          "
+          @click="isLast ? openReview() : goToIndex(state.currentIndex + 1)"
         >
           {{ t('common.next') }}
         </button>
       </footer>
-
     </template>
-  <GraphingCalculator
-    :open="showCalculator && isCalculatorAllowed"
-    @close="showCalculator = false"
-  />
+
+    <FourFunctionCalculator
+      :open="activeCalculator === 'four_function'"
+      @close="activeCalculator = null"
+    />
+    <ScientificCalculator
+      :open="activeCalculator === 'scientific'"
+      @close="activeCalculator = null"
+    />
+    <GraphingCalculator
+      :open="activeCalculator === 'graphing'"
+      @close="activeCalculator = null"
+    />
   </main>
 </template>
 
@@ -438,9 +570,59 @@ watch(isCalculatorAllowed, (allowed) => {
 .session-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   font-size: 0.9rem;
   opacity: 0.85;
+}
+
+.header-left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.calc-toggle-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-left: auto;
+}
+
+.calc-toggle-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.calc-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  color: #00e5ff;
+  flex-shrink: 0;
+}
+
+.calc-toggle-btn.primary {
+  color: #0a0f14;
+}
+
+.calc-toggle-btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.calc-toggle-label {
+  font-size: 0.68rem;
+  line-height: 1.15;
+  text-align: center;
+  max-width: 4.5rem;
+  opacity: 0.8;
 }
 
 .save-indicator {
@@ -515,15 +697,6 @@ watch(isCalculatorAllowed, (allowed) => {
 .session-shell.no-select math-field {
   user-select: text;
   -webkit-user-select: text;
-}
-
-.calc-toggle-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.1rem;
-  height: 2.1rem;
-  padding: 0;
 }
 
 .session-banner.warning {

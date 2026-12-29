@@ -91,8 +91,9 @@ class Command(BaseCommand):
                 },
                 "item_ids": [str(spec["id"]) for spec in SAMPLE_ITEMS],
                 "force_fullscreen": True,
-                "lock_on_exit": True,
+                "lock_on_exit": False,
                 "time_limit_seconds": None,
+                "default_calculators": ["four_function", "scientific", "graphing"],
             },
         )
 
@@ -116,6 +117,10 @@ class Command(BaseCommand):
                     "interaction_type": spec["interaction_type"],
                     "scoring_strategy": spec["scoring_strategy"],
                     "max_points": spec["max_points"],
+                    "calculators": spec.get(
+                        "calculators",
+                        assessment.default_calculators,
+                    ),
                 },
             )
 
