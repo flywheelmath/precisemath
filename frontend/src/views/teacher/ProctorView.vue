@@ -69,17 +69,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="proctor-shell">
-    <header class="proctor-header">
+  <main class="pm-shell">
+    <header class="view-header">
       <h1>Proctor Strip</h1>
-      <button type="button" class="action-btn" @click="refresh">Refresh</button>
+      <button type="button" class="pm-btn" @click="refresh">Refresh</button>
     </header>
 
-    <div v-if="isLoading" class="state-banner">Loading attempts...</div>
-    <div v-else-if="errorMessage" class="state-banner error">{{ errorMessage }}</div>
-    <div v-else-if="attempts.length === 0" class="state-banner">No attempts yet.</div>
+    <div v-if="isLoading" class="pm-banner">Loading attempts...</div>
+    <div v-else-if="errorMessage" class="pm-banner error">{{ errorMessage }}</div>
+    <div v-else-if="attempts.length === 0" class="pm-banner">No attempts yet.</div>
 
-    <table v-else class="proctor-table">
+    <table v-else class="pm-table">
       <thead>
         <tr>
           <th>Student</th>
@@ -105,7 +105,7 @@ onBeforeUnmount(() => {
             <button
               v-if="row.is_locked"
               type="button"
-              class="action-btn primary"
+              class="pm-btn primary"
               :disabled="unlockingId === row.attempt_id"
               @click="handleUnlock(row.attempt_id)"
             >
@@ -116,7 +116,7 @@ onBeforeUnmount(() => {
                 name: 'student-grader',
                 params: { assessmentId, attemptId: row.attempt_id },
               }"
-              class="action-btn"
+              class="pm-btn"
             >
               Grade
             </RouterLink>
@@ -128,72 +128,19 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.proctor-shell {
-  max-width: 60rem;
-  margin: 0 auto;
-  padding: 1.5rem 1rem 3rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.proctor-header {
+.view-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
 
-.proctor-header h1 {
+.view-header h1 {
   margin: 0;
   font-size: 1.5rem;
 }
 
-.proctor-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.proctor-table th,
-.proctor-table td {
-  text-align: left;
-  padding: 0.7rem 0.6rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.proctor-table tr.locked {
+tr.locked {
   background: rgba(255, 82, 82, 0.1);
-}
-
-.action-btn {
-  padding: 0.4rem 0.85rem;
-  border: 1px solid rgba(0, 229, 255, 0.4);
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.action-btn.primary {
-  background: #00e5ff;
-  color: #0a0f14;
-  border-color: #00e5ff;
-  font-weight: 600;
-}
-
-.action-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.state-banner {
-  padding: 1rem;
-  border-radius: 6px;
-  border: 1px solid rgba(0, 229, 255, 0.3);
-}
-
-.state-banner.error {
-  border-color: #ff5252;
-  color: #ff8a80;
 }
 
 .actions-cell {
@@ -202,8 +149,7 @@ onBeforeUnmount(() => {
   gap: 0.5rem;
 }
 
-.action-btn {
-  /* existing rules... */
+a.pm-btn {
   text-decoration: none;
   display: inline-block;
 }

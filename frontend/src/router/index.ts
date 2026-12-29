@@ -35,6 +35,12 @@ const router = createRouter({
       meta: { title: 'Assessment Builder — PreciseMath' },
     },
     {
+      path: '/teacher/items/new',
+      name: 'item-builder',
+      component: () => import('@/views/teacher/ItemBuilderView.vue'),
+      meta: { title: 'Item Builder — PreciseMath' },
+    },
+    {
       path: '/teacher/assessments/:assessmentId/proctor',
       name: 'assessment-proctor',
       component: () => import('@/views/teacher/ProctorView.vue'),

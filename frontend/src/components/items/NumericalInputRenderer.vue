@@ -190,7 +190,7 @@ function clearAll(): void {
 
 .numeric-input:focus {
   outline: none;
-  border-color: #00e5ff;
+  border-color: var(--pm-accent);
   box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.18);
 }
 
@@ -236,7 +236,7 @@ function clearAll(): void {
 }
 
 .kp-btn:hover:not(:disabled) {
-  border-color: #00e5ff;
+  border-color: var(--pm-accent);
   background: rgba(0, 229, 255, 0.12);
 }
 

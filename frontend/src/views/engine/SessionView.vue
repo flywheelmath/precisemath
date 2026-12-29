@@ -17,9 +17,11 @@ import { localizeContent } from '@/utils/localizeContent'
 import type { SupportedLocale } from '@/i18n'
 import { useExamLock } from '@/composables/useExamLock'
 import type { ExamLockPolicy } from '@/domain/examLockPolicy'
-import { FourFunctionCalculator } from '@/features/calculator'
-import { ScientificCalculator } from '@/features/calculator'
-import { GraphingCalculator } from '@/features/calculator'
+import {
+  FourFunctionCalculator,
+  GraphingCalculator,
+  ScientificCalculator,
+} from '@/features/calculator'
 
 const route = useRoute()
 const { locale, t } = useI18n()
@@ -46,16 +48,16 @@ const isSavingCurrent = computed(() => {
 type CalculatorType = 'four_function' | 'scientific' | 'graphing'
 
 const CALC_LABELS: Record<CalculatorType, string> = {
-  four_function: 'Basic Calculator',
-  scientific: 'Scientific Calculator',
-  graphing: 'Graphing Calculator',
+  four_function: 'Basic',
+  scientific: 'Scientific',
+  graphing: 'Graphing',
 }
 
 const availableCalculators = computed<CalculatorType[]>(() =>
   currentItem.value?.calculators ?? [],
 )
 
-const activeCalculator = ref<CalculatorType | null>(null);
+const activeCalculator = ref<CalculatorType | null>(null)
 
 function toggleCalculator(type: CalculatorType): void {
   activeCalculator.value = activeCalculator.value === type ? null : type
@@ -65,7 +67,7 @@ watch(availableCalculators, (allowed) => {
   if (activeCalculator.value && !allowed.includes(activeCalculator.value)) {
     activeCalculator.value = null
   }
-});
+})
 
 const isFirst = computed(() => state.value.currentIndex === 0)
 const isLast = computed(
@@ -188,8 +190,6 @@ const { isFullscreen, requestFullscreen, resetLatch } = useExamLock({
   },
 })
 
-const showCalculator = ref(false)
-
 function dispatch(event: SessionEvent): void {
   const { state: nextState, effects } = transitionSession(state.value, event)
   state.value = nextState
@@ -270,7 +270,6 @@ async function loadSession(): Promise<void> {
       type: 'LOAD_FAILED',
       message: err?.response?.data?.detail ?? 'Could not start assessment.',
     })
-    console.log(err)
   }
 }
 
@@ -349,135 +348,168 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="lockWarning && state.status !== 'locked'" class="session-banner warning">
+  <div v-if="lockWarning && state.status !== 'locked'" class="pm-banner warning">
     <strong>Warning:</strong> Return to the assessment immediately. Locking in
     <strong>{{ lockWarning.secondsLeft }}s</strong>.
   </div>
 
   <main
-    class="session-shell"
+    class="session-page"
     :class="{ 'no-select': isSessionActive }"
     @copy="blockClipboard"
     @paste="blockClipboard"
     @cut="blockClipboard"
     @contextmenu="blockClipboard"
   >
-    <div v-if="state.status === 'loading'" class="session-banner">
-      {{ t('common.loading') }}
+    <div v-if="state.status === 'loading'" class="state-wrap">
+      <div class="pm-banner">{{ t('common.loading') }}</div>
     </div>
 
-    <div v-else-if="state.status === 'error'" class="session-banner error">
-      <p>{{ state.errorMessage }}</p>
-      <button type="button" class="nav-btn" @click="loadSession">
-        {{ t('common.retry') }}
-      </button>
+    <div v-else-if="state.status === 'error'" class="state-wrap">
+      <div class="pm-banner error">
+        <p>{{ state.errorMessage }}</p>
+        <button type="button" class="pm-btn" @click="loadSession">
+          {{ t('common.retry') }}
+        </button>
+      </div>
     </div>
 
-    <div v-else-if="state.status === 'locked'" class="session-banner locked">
-      <h2>{{ t('engine.assessmentLocked') }}</h2>
-      <p>{{ t('engine.askTeacherToUnlock') }}</p>
+    <div v-else-if="state.status === 'locked'" class="state-wrap">
+      <div class="pm-banner locked">
+        <h2>{{ t('engine.assessmentLocked') }}</h2>
+        <p>{{ t('engine.askTeacherToUnlock') }}</p>
+      </div>
     </div>
 
-    <section
+    <div
       v-else-if="examPolicy.forceFullscreen && !isFullscreen && state.status === 'active'"
-      class="session-banner"
+      class="state-wrap"
     >
-      <p>This assessment requires full-screen mode.</p>
-      <button type="button" class="nav-btn primary" @click="requestFullscreen">
-        Enter Full Screen &amp; Begin
-      </button>
-    </section>
-
-    <section v-else-if="state.status === 'review'" class="review-panel">
-      <h2>{{ t('engine.reviewTitle') }}</h2>
-      <p class="review-subtitle">{{ t('engine.reviewSubtitle') }}</p>
-
-      <ul class="review-list">
-        <li
-          v-for="(item, idx) in state.items"
-          :key="item.assessment_item_id"
-          class="review-row"
-        >
-          <button
-            type="button"
-            class="review-item-btn"
-            @click="dispatch({ type: 'BACK_TO_ITEM', index: idx })"
-          >
-            <span>
-              {{ t('engine.questionOf', { current: idx + 1, total: state.items.length }) }}
-            </span>
-            <span class="review-status">
-              {{
-                isResponseComplete(state.responses[item.assessment_item_id])
-                  ? t('engine.answered')
-                  : t('engine.unanswered')
-              }}
-            </span>
-          </button>
-        </li>
-      </ul>
-
-      <footer class="session-footer">
-        <button
-          type="button"
-          class="nav-btn"
-          @click="dispatch({ type: 'BACK_TO_ITEM', index: state.items.length - 1 })"
-        >
-          {{ t('common.back') }}
+      <section class="pm-banner">
+        <p>This assessment requires full-screen mode.</p>
+        <button type="button" class="pm-btn primary" @click="requestFullscreen">
+          Enter Full Screen &amp; Begin
         </button>
+      </section>
+    </div>
 
-        <button
-          type="button"
-          class="nav-btn primary"
-          @click="submitFinal"
-        >
-          {{ t('engine.submitFinal') }}
-        </button>
-      </footer>
-    </section>
+    <div v-else-if="state.status === 'review'" class="state-wrap">
+      <section class="pm-card">
+        <h2 class="review-title">{{ t('engine.reviewTitle') }}</h2>
+        <p class="pm-muted">{{ t('engine.reviewSubtitle') }}</p>
 
-    <template v-else-if="currentItem">
-      <header class="session-header">
-        <div class="header-left">
-          <span>
-            {{
-              t('engine.questionOf', {
-                current: state.currentIndex + 1,
-                total: state.items.length,
-              })
-            }}
-          </span>
-          <span class="save-indicator">
-            {{ isSavingCurrent ? t('common.loading') : t('engine.responseSaved') }}
-          </span>
-        </div>
-
-
-        <div v-if="availableCalculators.length" class="calc-toggle-group">
-          <div
-            v-for="calc in availableCalculators"
-            :key="calc"
-            class="calc-toggle-item"
+        <ul class="review-list">
+          <li
+            v-for="(item, idx) in state.items"
+            :key="item.assessment_item_id"
           >
             <button
               type="button"
-              class="nav-btn calc-toggle-btn"
-              :class="{ primary: activeCalculator === calc }"
-              :aria-label="`${activeCalculator === calc ? 'Hide' : 'Open'} ${CALC_LABELS[calc]}`"
-              :title="CALC_LABELS[calc]"
+              class="review-item-btn"
+              @click="dispatch({ type: 'BACK_TO_ITEM', index: idx })"
+            >
+              <span>
+                {{ t('engine.questionOf', { current: idx + 1, total: state.items.length }) }}
+              </span>
+              <span class="review-status">
+                {{
+                  isResponseComplete(state.responses[item.assessment_item_id])
+                    ? t('engine.answered')
+                    : t('engine.unanswered')
+                }}
+              </span>
+            </button>
+          </li>
+        </ul>
+
+        <footer class="review-footer">
+          <button
+            type="button"
+            class="pm-btn"
+            @click="dispatch({ type: 'BACK_TO_ITEM', index: state.items.length - 1 })"
+          >
+            {{ t('common.back') }}
+          </button>
+
+          <button
+            type="button"
+            class="pm-btn primary"
+            @click="submitFinal"
+          >
+            {{ t('engine.submitFinal') }}
+          </button>
+        </footer>
+      </section>
+    </div>
+
+    <template v-else-if="currentItem">
+      <!-- Cambium-style top toolbar -->
+      <header class="cambium-toolbar">
+        <div class="toolbar-group">
+          <div class="tool-item">
+            <button
+              type="button"
+              class="tool-circle"
+              :disabled="isFirst || !canLeaveCurrentItem"
+              :aria-label="t('common.back')"
+              @click="goToIndex(state.currentIndex - 1)"
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="19" y1="12" x2="5" y2="12" />
+                <polyline points="12 19 5 12 12 5" />
+              </svg>
+            </button>
+            <span class="tool-label">{{ t('common.back') }}</span>
+          </div>
+
+          <div class="tool-item">
+            <button
+              type="button"
+              class="tool-circle"
+              :disabled="!canLeaveCurrentItem"
+              :aria-label="isLast ? t('engine.reviewTitle') : t('common.next')"
+              @click="isLast ? openReview() : goToIndex(state.currentIndex + 1)"
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 19 12 12 19" />
+              </svg>
+            </button>
+            <span class="tool-label">{{ isLast ? 'Review' : t('common.next') }}</span>
+          </div>
+
+          <div class="tool-item">
+            <button
+              type="button"
+              class="tool-circle"
+              :aria-label="isSavingCurrent ? t('common.loading') : t('engine.responseSaved')"
+              @click="flushPendingSave"
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                <polyline points="17 21 17 13 7 13 7 21" />
+                <polyline points="7 3 7 8 15 8" />
+              </svg>
+            </button>
+            <span class="tool-label">{{ isSavingCurrent ? 'Saving…' : 'Saved' }}</span>
+          </div>
+        </div>
+
+        <div v-if="availableCalculators.length" class="toolbar-group toolbar-right">
+          <div
+            v-for="calc in availableCalculators"
+            :key="calc"
+            class="tool-item"
+          >
+            <button
+              type="button"
+              class="tool-circle"
+              :class="{ active: activeCalculator === calc }"
+              :aria-label="`${activeCalculator === calc ? 'Hide' : 'Open'} ${CALC_LABELS[calc]} Calculator`"
+              :title="`${CALC_LABELS[calc]} Calculator`"
               @click="toggleCalculator(calc)"
             >
-              <svg
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="4" y="2" width="16" height="20" rx="2" />
                 <rect x="7" y="5" width="10" height="4" rx="0.5" fill="currentColor" opacity="0.25" />
                 <circle cx="8" cy="13" r="0.9" fill="currentColor" stroke="none" />
@@ -488,58 +520,53 @@ onBeforeUnmount(() => {
                 <line x1="16" y1="15.5" x2="16" y2="18.5" stroke-width="2" />
               </svg>
             </button>
-            <span class="calc-toggle-label">{{ CALC_LABELS[calc] }}</span>
+            <span class="tool-label">{{ CALC_LABELS[calc] }}</span>
           </div>
         </div>
       </header>
 
-      <div v-if="state.errorMessage" class="session-banner error">
-        {{ state.errorMessage }}
+      <div v-if="state.errorMessage" class="item-stage">
+        <div class="pm-banner error">{{ state.errorMessage }}</div>
       </div>
 
-      <section class="item-card">
-        <p class="item-prompt">
-          {{ localizeContent(currentItem.prompt, currentLocale) }}
-        </p>
+      <!-- Full-width item stage -->
+      <section class="item-stage">
+        <div class="item-index-bar">
+          <span class="item-badge">{{ state.currentIndex + 1 }}</span>
+          <span class="item-progress">
+            {{
+              t('engine.questionOf', {
+                current: state.currentIndex + 1,
+                total: state.items.length,
+              })
+            }}
+          </span>
+        </div>
 
-        <component
-          :is="currentRenderer"
-          v-if="currentRenderer"
-          :item="currentItem"
-          :model-value="currentResponse"
-          :locale="currentLocale"
-          :disabled="isReadOnly"
-          @update:model-value="onResponseUpdate"
-          @blur="flushPendingSave"
-        />
-        <p v-else class="unsupported-note">
-          Unsupported interaction type: {{ currentItem.interaction_type }}
+        <div class="item-body">
+          <p class="item-prompt">
+            {{ localizeContent(currentItem.prompt, currentLocale) }}
+          </p>
+
+          <component
+            :is="currentRenderer"
+            v-if="currentRenderer"
+            :item="currentItem"
+            :model-value="currentResponse"
+            :locale="currentLocale"
+            :disabled="isReadOnly"
+            @update:model-value="onResponseUpdate"
+            @blur="flushPendingSave"
+          />
+          <p v-else class="pm-muted">
+            Unsupported interaction type: {{ currentItem.interaction_type }}
+          </p>
+        </div>
+
+        <p v-if="!canLeaveCurrentItem" class="pm-muted guard-note">
+          {{ t('engine.responseRequired') }}
         </p>
       </section>
-
-      <p v-if="!canLeaveCurrentItem" class="guard-note">
-        {{ t('engine.responseRequired') }}
-      </p>
-
-      <footer class="session-footer">
-        <button
-          type="button"
-          class="nav-btn"
-          :disabled="isFirst || !canLeaveCurrentItem"
-          @click="goToIndex(state.currentIndex - 1)"
-        >
-          {{ t('common.back') }}
-        </button>
-
-        <button
-          type="button"
-          class="nav-btn primary"
-          :disabled="!canLeaveCurrentItem"
-          @click="isLast ? openReview() : goToIndex(state.currentIndex + 1)"
-        >
-          {{ t('common.next') }}
-        </button>
-      </footer>
     </template>
 
     <FourFunctionCalculator
@@ -558,171 +585,159 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.session-shell {
-  max-width: 48rem;
-  margin: 0 auto;
-  padding: 1.5rem 1rem 3rem;
+.session-page {
+  width: 100%;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
 }
 
-.session-header {
+.state-wrap {
+  width: 100%;
+  max-width: 200rem;
+  margin: 2rem auto;
+  padding: 0 1.25rem;
+}
+
+/* Cambium-style top navigation & tools strip */
+.cambium-toolbar {
+  width: 100%;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  font-size: 0.9rem;
-  opacity: 0.85;
+  padding: 0.65rem 1.25rem 0.55rem;
+  border-bottom: 1px solid var(--pm-border);
+  box-sizing: border-box;
 }
 
-.header-left {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-
-.calc-toggle-group {
+.toolbar-group {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: 0.9rem;
+}
+
+.toolbar-right {
   margin-left: auto;
 }
 
-.calc-toggle-item {
+.tool-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.2rem;
+  min-width: 3rem;
 }
 
-.calc-toggle-btn {
+.tool-circle {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  border: 1px solid var(--pm-border);
+  background: transparent;
+  color: var(--pm-accent);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  padding: 0;
-  color: #00e5ff;
-  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-.calc-toggle-btn.primary {
-  color: #0a0f14;
+.tool-circle:hover:not(:disabled) {
+  background: var(--pm-accent-soft);
+  border-color: var(--pm-accent);
 }
 
-.calc-toggle-btn svg {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  display: block;
+.tool-circle.active {
+  background: var(--pm-accent);
+  border-color: var(--pm-accent);
+  color: var(--pm-accent-ink);
 }
 
-.calc-toggle-label {
-  font-size: 0.68rem;
-  line-height: 1.15;
-  text-align: center;
-  max-width: 4.5rem;
+.tool-circle:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.tool-label {
+  font-size: 0.7rem;
+  line-height: 1.1;
   opacity: 0.8;
+  white-space: nowrap;
 }
 
-.save-indicator {
-  font-size: 0.8rem;
-  opacity: 0.7;
-}
-
-.item-card {
+/* Full-width item stage (capped comfortably on ultrawide monitors) */
+.item-stage {
+  width: 70rem;
+  max-width: 100rem;
+  margin: 0 auto;
+  padding: 2rem 2rem 4rem;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-  padding: 1.5rem;
-  border: 1px solid rgba(0, 229, 255, 0.25);
-  border-radius: 8px;
+}
+
+.item-index-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.85rem;
+  border-bottom: 1.5px solid var(--pm-accent);
+}
+
+.item-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding: 0 0.6rem;
+  background: var(--pm-accent);
+  color: var(--pm-accent-ink);
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.item-progress {
+  font-size: 0.82rem;
+  opacity: 0.7;
+  padding-bottom: 0.35rem;
+}
+
+.item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
 }
 
 .item-prompt {
   margin: 0;
-  font-size: 1.1rem;
-  line-height: 1.5;
+  font-size: 1.15rem;
+  line-height: 1.6;
 }
 
-.session-footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
+.guard-note {
+  margin-top: 0.5rem;
 }
 
-.nav-btn {
-  padding: 0.6rem 1.2rem;
-  border: 1px solid rgba(0, 229, 255, 0.4);
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
+.pm-banner.locked {
+  border-color: var(--pm-warning-border);
 }
 
-.nav-btn.primary {
-  background: #00e5ff;
-  color: #0a0f14;
-  border-color: #00e5ff;
-  font-weight: 600;
-}
-
-.nav-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.session-banner {
-  padding: 1rem;
-  border-radius: 6px;
-  border: 1px solid rgba(0, 229, 255, 0.3);
-}
-
-.session-banner.error {
-  border-color: #ff5252;
-  color: #ff8a80;
-}
-
-.session-banner.locked {
-  border-color: #ffb74d;
-}
-
-.session-shell.no-select {
+.no-select {
   user-select: none;
   -webkit-user-select: none;
 }
 
-.session-shell.no-select input,
-.session-shell.no-select textarea,
-.session-shell.no-select math-field {
+.no-select input,
+.no-select textarea,
+.no-select math-field {
   user-select: text;
   -webkit-user-select: text;
 }
 
-.session-banner.warning {
-  border-color: #ffb74d;
-  background: rgba(255, 183, 77, 0.12);
-  color: #ffe0b2;
-}
-
-.review-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  padding: 1.5rem;
-  border: 1px solid rgba(0, 229, 255, 0.25);
-  border-radius: 8px;
-}
-
-.review-panel h2 {
+.review-title {
   margin: 0;
   font-size: 1.35rem;
-}
-
-.review-subtitle {
-  margin: -0.5rem 0 0;
-  font-size: 0.9rem;
-  opacity: 0.8;
 }
 
 .review-list {
@@ -734,19 +749,14 @@ onBeforeUnmount(() => {
   gap: 0.5rem;
 }
 
-.review-row {
-  margin: 0;
-  padding: 0;
-}
-
 .review-item-btn {
   width: 100%;
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem 1rem;
-  border: 1px solid rgba(0, 229, 255, 0.3);
-  border-radius: 6px;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-radius);
   background: transparent;
   color: inherit;
   font-family: inherit;
@@ -756,12 +766,18 @@ onBeforeUnmount(() => {
 }
 
 .review-item-btn:hover {
-  border-color: #00e5ff;
-  background: rgba(0, 229, 255, 0.08);
+  border-color: var(--pm-accent);
+  background: var(--pm-accent-soft);
 }
 
 .review-status {
   font-size: 0.82rem;
   opacity: 0.8;
+}
+
+.review-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
 }
 </style>

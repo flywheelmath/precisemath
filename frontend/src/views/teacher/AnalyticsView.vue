@@ -112,14 +112,14 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="analytics-shell">
-    <header class="analytics-header">
+  <main class="pm-shell">
+    <header class="view-header">
       <h1>Analytics</h1>
       <div class="header-actions">
-        <button type="button" class="action-btn" @click="loadData">Refresh</button>
+        <button type="button" class="pm-btn" @click="loadData">Refresh</button>
         <button
           type="button"
-          class="action-btn primary"
+          class="pm-btn primary"
           :disabled="!analytics || analytics.attempts.length === 0"
           @click="exportCsv"
         >
@@ -128,29 +128,29 @@ onMounted(() => {
       </div>
     </header>
 
-    <div v-if="isLoading" class="state-banner">Loading analytics...</div>
-    <div v-else-if="errorMessage" class="state-banner error">{{ errorMessage }}</div>
-    <div v-else-if="!analytics || analytics.attempts.length === 0" class="state-banner">
+    <div v-if="isLoading" class="pm-banner">Loading analytics...</div>
+    <div v-else-if="errorMessage" class="pm-banner error">{{ errorMessage }}</div>
+    <div v-else-if="!analytics || analytics.attempts.length === 0" class="pm-banner">
       No attempts yet.
     </div>
 
     <template v-else>
       <section class="stats-grid">
-        <article class="stat-card">
+        <article class="pm-card stat-card">
           <span class="stat-label">Scored Attempts</span>
           <strong class="stat-value">
             {{ analytics.summary.count }} / {{ analytics.attempts.length }}
           </strong>
         </article>
-        <article class="stat-card">
+        <article class="pm-card stat-card">
           <span class="stat-label">Mean</span>
           <strong class="stat-value">{{ fmtPct(analytics.summary.mean) }}</strong>
         </article>
-        <article class="stat-card">
+        <article class="pm-card stat-card">
           <span class="stat-label">Median</span>
           <strong class="stat-value">{{ fmtPct(analytics.summary.median) }}</strong>
         </article>
-        <article class="stat-card">
+        <article class="pm-card stat-card">
           <span class="stat-label">Range</span>
           <strong class="stat-value">
             {{
@@ -162,8 +162,8 @@ onMounted(() => {
         </article>
       </section>
 
-      <section v-if="analytics.summary.count > 0" class="chart-card">
-        <h2>Score Distribution</h2>
+      <section v-if="analytics.summary.count > 0" class="pm-card">
+        <h2 class="card-heading">Score Distribution</h2>
         <div class="histogram">
           <div v-for="bucket in histogramBars" :key="bucket.label" class="bar-col">
             <span class="bar-count">{{ bucket.count }}</span>
@@ -175,9 +175,9 @@ onMounted(() => {
         </div>
       </section>
 
-      <section v-if="sortedItems.length > 0" class="table-card">
-        <h2>Item Breakdown (Lowest % First)</h2>
-        <table class="items-table">
+      <section v-if="sortedItems.length > 0" class="pm-card">
+        <h2 class="card-heading">Item Breakdown (Lowest % First)</h2>
+        <table class="pm-table">
           <thead>
             <tr>
               <th>#</th>
@@ -197,7 +197,7 @@ onMounted(() => {
               <td>{{ fmtNum(item.avg_score) }} / {{ item.max_points }}</td>
               <td>
                 <span
-                  class="pct-badge"
+                  class="pm-badge"
                   :class="{
                     low: item.pct_correct !== null && item.pct_correct < 60,
                     mid: item.pct_correct !== null && item.pct_correct >= 60 && item.pct_correct < 80,
@@ -216,22 +216,13 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.analytics-shell {
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: 1.5rem 1rem 3rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.analytics-header {
+.view-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
 
-.analytics-header h1 {
+.view-header h1 {
   margin: 0;
   font-size: 1.5rem;
 }
@@ -248,11 +239,6 @@ onMounted(() => {
 }
 
 .stat-card {
-  padding: 1rem;
-  border: 1px solid rgba(0, 229, 255, 0.28);
-  border-radius: 8px;
-  display: flex;
-  flex-direction: column;
   gap: 0.3rem;
 }
 
@@ -267,15 +253,7 @@ onMounted(() => {
   font-size: 1.35rem;
 }
 
-.chart-card,
-.table-card {
-  padding: 1.25rem;
-  border: 1px solid rgba(0, 229, 255, 0.28);
-  border-radius: 8px;
-}
-
-.chart-card h2,
-.table-card h2 {
+.card-heading {
   margin: 0 0 1rem;
   font-size: 1rem;
 }
@@ -314,7 +292,7 @@ onMounted(() => {
 
 .bar-fill {
   width: 100%;
-  background: #00e5ff;
+  background: var(--pm-accent);
   border-radius: 4px 4px 0 0;
   transition: height 0.2s ease;
 }
@@ -324,75 +302,7 @@ onMounted(() => {
   opacity: 0.75;
 }
 
-.items-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.items-table th,
-.items-table td {
-  text-align: left;
-  padding: 0.65rem 0.6rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  vertical-align: top;
-}
-
 .prompt-cell {
   max-width: 24rem;
-}
-
-.pct-badge {
-  display: inline-block;
-  padding: 0.15rem 0.45rem;
-  border-radius: 4px;
-  font-size: 0.82rem;
-  font-weight: 600;
-}
-
-.pct-badge.low {
-  background: rgba(255, 82, 82, 0.18);
-  color: #ff8a80;
-}
-
-.pct-badge.mid {
-  background: rgba(255, 183, 77, 0.18);
-  color: #ffb74d;
-}
-
-.pct-badge.high {
-  background: rgba(0, 229, 255, 0.16);
-  color: #00e5ff;
-}
-
-.action-btn {
-  padding: 0.4rem 0.85rem;
-  border: 1px solid rgba(0, 229, 255, 0.4);
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.action-btn.primary {
-  background: #00e5ff;
-  color: #0a0f14;
-  border-color: #00e5ff;
-  font-weight: 600;
-}
-
-.action-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.state-banner {
-  padding: 1rem;
-  border-radius: 6px;
-  border: 1px solid rgba(0, 229, 255, 0.3);
-}
-
-.state-banner.error {
-  border-color: #ff5252;
-  color: #ff8a80;
 }
 </style>

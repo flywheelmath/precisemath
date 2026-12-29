@@ -89,7 +89,7 @@ function insertFn(text: string, offset: number): void {
           <button type="button" class="k k-light" @click="emit('insert', '>=')">≥</button>
 
           <button type="button" class="k k-gray kb-mode-btn" @click="mode = 'abc'">A B C</button>
-          <button type="button" class="k k-light" @click="emit('insert', 'sqrt()', -1)">√</button>
+          <button type="button" class="k k-light" @click="emit('insert', '\\sqrt{#?}')">√</button>
           <button type="button" class="k k-light" @click="emit('insert', 'pi')">π</button>
         </div>
 

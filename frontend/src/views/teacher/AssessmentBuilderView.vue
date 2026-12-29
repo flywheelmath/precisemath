@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   createAssessment,
@@ -8,6 +8,8 @@ import {
   translateText,
   type BuilderItemDTO,
 } from '@/services/engineApi'
+import ItemPreviewModal, { type PreviewableItem } from '@/components/builder/ItemPreviewModal.vue'
+import AssessmentPreviewModal from '@/components/builder/AssessmentPreviewModal.vue'
 
 const INTERACTION_TYPES = [
   { value: 'multiple_choice', label: 'Multiple Choice', defaultStrategy: 'exact' },
@@ -15,6 +17,54 @@ const INTERACTION_TYPES = [
   { value: 'numerical', label: 'Numerical Input', defaultStrategy: 'numeric' },
   { value: 'constructed_response', label: 'Constructed Response', defaultStrategy: 'manual' },
 ] as const
+
+
+const previewItem = ref<PreviewableItem | null>(null)
+const showAssessmentPreview = ref(false)
+
+function toPreviewable(item: BuilderItemDTO, interactionType?: string): PreviewableItem {
+  return {
+    id: item.id,
+    interaction_type: interactionType ?? item.supported_modes?.[0] ?? 'multiple_choice',
+    stimulus: item.stimulus as Record<string, string> | undefined,
+    prompt: item.prompt as Record<string, string>,
+    options: (item.options ?? []).map((opt: any) => ({
+      id: opt.id,
+      text: opt.text,
+      label: opt.label ?? opt.text,
+    })),
+  }
+}
+
+const previewableAssessmentItems = computed<PreviewableItem[]>(() =>
+  selectedItems.value.map((entry) => toPreviewable(entry.item, entry.interaction_type)),
+)
+
+export type CalculatorType = 'four_function' | 'scientific' | 'graphing'
+
+const CALCULATOR_OPTIONS: { value: CalculatorType; label: string }[] = [
+  { value: 'four_function', label: 'Basic (4-Function)' },
+  { value: 'scientific', label: 'Scientific' },
+  { value: 'graphing', label: 'Graphing' },
+]
+
+// Assessment-level default
+const defaultCalculators = ref<CalculatorType[]>(['graphing'])
+
+function toggleCalcInList(list: CalculatorType[], calc: CalculatorType): void {
+  const idx = list.indexOf(calc)
+  if (idx === -1) {
+    list.push(calc)
+  } else {
+    list.splice(idx, 1)
+  }
+}
+
+function applyDefaultCalculatorsToAll(): void {
+  for (const item of selectedItems.value) {
+    item.calculators = [...defaultCalculators.value]
+  }
+}
 
 interface ChoiceDraft {
   id: string
@@ -28,7 +78,7 @@ interface DraftAssessmentItem {
   interaction_type: string
   scoring_strategy: string
   max_points: number
-  calculator_enabled: boolean
+  calculators: CalculatorType[]
 }
 
 const router = useRouter()
@@ -149,7 +199,6 @@ async function handleCreateItem(): Promise<void> {
     bankItems.value.unshift(created)
     addItemToAssessment(created)
 
-    // Reset form
     promptForm.stimulusEn = ''
     promptForm.stimulusEs = ''
     promptForm.en = ''
@@ -173,7 +222,7 @@ function addItemToAssessment(item: BuilderItemDTO): void {
     interaction_type: mode,
     scoring_strategy: defaultStrategyFor(mode),
     max_points: mode === 'constructed_response' ? 2 : 1,
-    calculator_enabled: true,
+    calculators: [...defaultCalculators.value],
   })
 }
 
@@ -217,12 +266,13 @@ async function handleCreateAssessment(): Promise<void> {
       force_fullscreen: assessmentForm.force_fullscreen,
       lock_on_exit: assessmentForm.lock_on_exit,
       time_limit_seconds: timeLimitSeconds,
+      default_calculators: [...defaultCalculators.value],
       items: selectedItems.value.map((entry) => ({
         item_id: entry.item.id,
         interaction_type: entry.interaction_type,
         scoring_strategy: entry.scoring_strategy,
         max_points: Number(entry.max_points) || 1,
-        calculator_enabled: entry.calculator_enabled,
+        calculators: [...entry.calculators],
       })),
     })
     assessmentSuccess.value = `Created "${created.title.en}" (${created.item_count} items).`
@@ -266,20 +316,28 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="builder-shell">
+  <main class="pm-shell">
     <header class="builder-header">
       <h1>Assessment Builder</h1>
-      <button type="button" class="nav-btn" @click="router.push({ name: 'assessments' })">
+      <button type="button" class="pm-btn" @click="router.push({ name: 'assessments' })">
         Back to Assessments
+      </button>
+      <button
+        type="button"
+        class="pm-btn"
+        :disabled="selectedItems.length === 0"
+        @click="showAssessmentPreview = true"
+      >
+        Preview Assessment
       </button>
     </header>
 
     <div class="builder-grid">
       <!-- Left: Create new bilingual prompt -->
-      <section class="panel">
-        <h2>1. New Bilingual Prompt</h2>
+      <section class="pm-panel">
+        <h2 class="panel-heading">1. New Bilingual Prompt</h2>
 
-        <label class="field">
+        <label class="pm-field">
           <span>Stimulus (EN, optional)</span>
           <textarea
             v-model="promptForm.stimulusEn"
@@ -288,7 +346,7 @@ onMounted(() => {
           />
         </label>
 
-        <label class="field">
+        <label class="pm-field">
           <span>Stimulus (ES, optional)</span>
           <textarea
             v-model="promptForm.stimulusEs"
@@ -297,25 +355,26 @@ onMounted(() => {
           />
         </label>
 
-        <label class="field">
+        <label class="pm-field">
           <span>Prompt (EN)</span>
           <textarea v-model="promptForm.en" rows="3" placeholder="Solve for x: 2x + 3 = 11" />
         </label>
 
-        <label class="field">
+        <label class="pm-field">
           <span>Prompt (ES)</span>
           <textarea v-model="promptForm.es" rows="3" placeholder="Resuelve para x: 2x + 3 = 11" />
         </label>
+
         <button
           type="button"
-          class="nav-btn small"
+          class="pm-btn small"
           :disabled="translating || (!promptForm.en.trim() && !promptForm.stimulusEn.trim())"
           @click="autoFillSpanish"
         >
           {{ translating ? 'Translating…' : 'Auto-fill ES' }}
         </button>
 
-        <label class="field">
+        <label class="pm-field">
           <span>Interaction Type</span>
           <select v-model="promptForm.mode">
             <option v-for="t in INTERACTION_TYPES" :key="t.value" :value="t.value">
@@ -330,21 +389,23 @@ onMounted(() => {
         >
           <div class="choices-header">
             <span>Choices</span>
-            <button type="button" class="nav-btn small" @click="addChoice">+ Choice</button>
+            <button type="button" class="pm-btn small" @click="addChoice">+ Choice</button>
           </div>
           <div v-for="(c, idx) in choices" :key="c.id" class="choice-row">
-            <input
-              v-model="c.isCorrect"
-              type="checkbox"
-              :title="'Mark ' + c.id + ' as correct'"
-            />
-            <span class="choice-id">{{ c.id }}</span>
-            <input v-model="c.en" type="text" placeholder="EN text" />
-            <input v-model="c.es" type="text" placeholder="ES text" />
+            <div class="choice-meta">
+              <input
+                v-model="c.isCorrect"
+                type="checkbox"
+                :title="'Mark ' + c.id + ' as correct'"
+              />
+              <span class="choice-id">{{ c.id }}</span>
+            </div>
+            <input v-model="c.en" class="pm-input" type="text" placeholder="EN text" />
+            <input v-model="c.es" class="pm-input" type="text" placeholder="ES text" />
             <button
               v-if="choices.length > 2"
               type="button"
-              class="nav-btn small"
+              class="pm-btn small choice-remove"
               @click="removeChoice(idx)"
             >
               ×
@@ -352,94 +413,144 @@ onMounted(() => {
           </div>
         </div>
 
-        <label v-else-if="promptForm.mode === 'numerical'" class="field">
+        <label v-else-if="promptForm.mode === 'numerical'" class="pm-field">
           <span>Correct Numeric Answer</span>
           <input v-model="promptForm.correctNumeric" type="number" step="any" />
         </label>
 
-        <p v-if="itemError" class="msg error">{{ itemError }}</p>
+        <p v-if="itemError" class="pm-msg error">{{ itemError }}</p>
 
         <button
           type="button"
-          class="nav-btn primary"
+          class="pm-btn primary"
           :disabled="savingItem"
           @click="handleCreateItem"
         >
           {{ savingItem ? 'Saving…' : 'Save Item & Add to Assessment' }}
         </button>
 
-        <hr class="divider" />
+        <hr class="pm-divider" />
 
-        <h3>Item Bank</h3>
-        <p v-if="loadingBank" class="muted">Loading…</p>
-        <p v-else-if="bankError" class="msg error">{{ bankError }}</p>
+        <h3 class="panel-heading">Item Bank</h3>
+        <p v-if="loadingBank" class="pm-muted">Loading…</p>
+        <p v-else-if="bankError" class="pm-msg error">{{ bankError }}</p>
         <ul v-else class="bank-list">
           <li v-for="item in bankItems" :key="item.id" class="bank-row">
             <span class="bank-prompt">{{ previewText(item.prompt) }}</span>
-            <button type="button" class="nav-btn small" @click="addItemToAssessment(item)">
+            <button type="button" class="pm-btn small" @click="addItemToAssessment(item)">
               + Add
+            </button>
+            <button type="button" class="pm-btn small" @click="previewItem = toPreviewable(item)">
+              Preview
             </button>
           </li>
         </ul>
       </section>
 
       <!-- Right: Assemble assessment & policy -->
-      <section class="panel">
-        <h2>2. Assessment Settings &amp; Items</h2>
+      <section class="pm-panel">
+        <h2 class="panel-heading">2. Assessment Settings &amp; Items</h2>
 
-        <label class="field">
+        <label class="pm-field">
           <span>Title (EN)</span>
           <input v-model="assessmentForm.titleEn" type="text" placeholder="Algebra 1 — Unit 3 Quiz" />
         </label>
 
-        <label class="field">
+        <label class="pm-field">
           <span>Title (ES)</span>
           <input v-model="assessmentForm.titleEs" type="text" placeholder="Álgebra 1 — Prueba Unidad 3" />
         </label>
 
         <div class="policy-row">
-          <label class="check">
+          <label class="pm-check">
             <input v-model="assessmentForm.force_fullscreen" type="checkbox" />
             <span>Force fullscreen</span>
           </label>
-          <label class="check">
+          <label class="pm-check">
             <input v-model="assessmentForm.lock_on_exit" type="checkbox" />
             <span>Lock on exit</span>
           </label>
-          <label class="field inline">
+          <label class="pm-field inline time-limit">
             <span>Time limit (min)</span>
-            <input v-model="assessmentForm.time_limit_minutes" type="number" min="0" placeholder="Optional" />
+            <input
+              v-model="assessmentForm.time_limit_minutes"
+              type="number"
+              min="0"
+              placeholder="Optional"
+            />
           </label>
         </div>
 
-        <h3>Selected Items ({{ selectedItems.length }})</h3>
-        <p v-if="selectedItems.length === 0" class="muted">
+        <fieldset class="calc-fieldset">
+          <legend>Default Calculators</legend>
+          <div class="calc-checkbox-row">
+            <label
+              v-for="opt in CALCULATOR_OPTIONS"
+              :key="opt.value"
+              class="calc-checkbox"
+            >
+              <input
+                type="checkbox"
+                :checked="defaultCalculators.includes(opt.value)"
+                @change="toggleCalcInList(defaultCalculators, opt.value)"
+              />
+              <span>{{ opt.label }}</span>
+            </label>
+            <button
+              v-if="selectedItems.length"
+              type="button"
+              class="pm-btn small apply-all-btn"
+              @click="applyDefaultCalculatorsToAll"
+            >
+              Apply to all items
+            </button>
+          </div>
+        </fieldset>
+
+        <h3 class="panel-heading">Selected Items ({{ selectedItems.length }})</h3>
+        <p v-if="selectedItems.length === 0" class="pm-muted">
           Create a prompt on the left or add one from the Item Bank.
         </p>
 
         <ul v-else class="selected-list">
-          <li v-for="(entry, idx) in selectedItems" :key="`${entry.item.id}-${idx}`" class="selected-card">
+          <li
+            v-for="(entry, idx) in selectedItems"
+            :key="`${entry.item.id}-${idx}`"
+            class="selected-card"
+          >
             <div class="selected-top">
               <strong>Q{{ idx + 1 }}.</strong>
               <span class="selected-prompt">{{ previewText(entry.item.prompt) }}</span>
               <div class="row-actions">
-                <button type="button" class="nav-btn small" :disabled="idx === 0" @click="moveItem(idx, -1)">
+                <button
+                  type="button"
+                  class="pm-btn small"
+                  @click="previewItem = toPreviewable(entry.item, entry.interaction_type)"
+                >
+                  Preview
+                </button>
+                <button
+                  type="button"
+                  class="pm-btn small"
+                  :disabled="idx === 0"
+                  @click="moveItem(idx, -1)"
+                >
                   ↑
                 </button>
                 <button
                   type="button"
-                  class="nav-btn small"
+                  class="pm-btn small"
                   :disabled="idx === selectedItems.length - 1"
                   @click="moveItem(idx, 1)"
                 >
                   ↓
                 </button>
-                <button type="button" class="nav-btn small" @click="removeSelected(idx)">×</button>
+                <button type="button" class="pm-btn small" @click="removeSelected(idx)">×</button>
               </div>
             </div>
 
             <div class="selected-controls">
-              <label class="field compact">
+              <label class="pm-field compact">
                 <span>Type</span>
                 <select
                   v-model="entry.interaction_type"
@@ -451,25 +562,36 @@ onMounted(() => {
                 </select>
               </label>
 
-              <label class="field compact">
+              <label class="pm-field compact">
                 <span>Max Points</span>
                 <input v-model.number="entry.max_points" type="number" min="0" step="0.5" />
               </label>
+            </div>
 
-              <label class="check">
-                <input v-model="entry.calculator_enabled" type="checkbox" />
-                <span>Calculator</span>
+            <div class="item-calc-row">
+              <span class="item-calc-label">Calculators:</span>
+              <label
+                v-for="opt in CALCULATOR_OPTIONS"
+                :key="opt.value"
+                class="calc-checkbox compact"
+              >
+                <input
+                  type="checkbox"
+                  :checked="entry.calculators.includes(opt.value)"
+                  @change="toggleCalcInList(entry.calculators, opt.value)"
+                />
+                <span>{{ opt.label }}</span>
               </label>
             </div>
           </li>
         </ul>
 
-        <p v-if="assessmentError" class="msg error">{{ assessmentError }}</p>
-        <p v-if="assessmentSuccess" class="msg ok">{{ assessmentSuccess }}</p>
+        <p v-if="assessmentError" class="pm-msg error">{{ assessmentError }}</p>
+        <p v-if="assessmentSuccess" class="pm-msg ok">{{ assessmentSuccess }}</p>
 
         <button
           type="button"
-          class="nav-btn primary"
+          class="pm-btn primary"
           :disabled="savingAssessment"
           @click="handleCreateAssessment"
         >
@@ -477,23 +599,27 @@ onMounted(() => {
         </button>
       </section>
     </div>
+    <ItemPreviewModal
+      :open="previewItem !== null"
+      :item="previewItem"
+      @close="previewItem = null"
+    />
+    <AssessmentPreviewModal
+      :open="showAssessmentPreview"
+      :title="assessmentForm.titleEn || 'Assessment Preview'"
+      :items="previewableAssessmentItems"
+      @close="showAssessmentPreview = false"
+    />
   </main>
 </template>
 
 <style scoped>
-.builder-shell {
-  max-width: 74rem;
-  margin: 0 auto;
-  padding: 1.5rem 1rem 3rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
 .builder-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
 }
 
 .builder-header h1 {
@@ -503,58 +629,24 @@ onMounted(() => {
 
 .builder-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
   gap: 1.25rem;
   align-items: start;
 }
 
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-  padding: 1.25rem;
-  border: 1px solid rgba(0, 229, 255, 0.25);
-  border-radius: 8px;
-}
-
-.panel h2,
-.panel h3 {
+.panel-heading {
   margin: 0;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  font-size: 0.85rem;
-}
-
-.field.inline {
-  flex-direction: row;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.field.compact {
-  min-width: 7rem;
-}
-
-.field input,
-.field textarea,
-.field select,
-.choice-row input[type='text'] {
-  padding: 0.45rem 0.6rem;
-  border: 1px solid rgba(0, 229, 255, 0.3);
-  border-radius: 5px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
+.time-limit input {
+  width: 6.5rem;
 }
 
 .choices-block {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.5rem;
 }
 
 .choices-header {
@@ -565,15 +657,52 @@ onMounted(() => {
 }
 
 .choice-row {
+  min-width: 0;
   display: grid;
-  grid-template-columns: auto 1.2rem 1fr 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: 0.4rem;
   align-items: center;
+}
+
+.choice-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
 }
 
 .choice-id {
   font-weight: 600;
   font-size: 0.85rem;
+  min-width: 0.9rem;
+}
+
+@media (max-width: 560px) {
+  .choice-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'meta remove'
+      'en en'
+      'es es';
+    padding: 0.5rem;
+    border: 1px solid var(--pm-border-subtle);
+    border-radius: var(--pm-radius);
+  }
+
+  .choice-meta {
+    grid-area: meta;
+  }
+
+  .choice-remove {
+    grid-area: remove;
+  }
+
+  .choice-row .pm-input:nth-of-type(1) {
+    grid-area: en;
+  }
+
+  .choice-row .pm-input:nth-of-type(2) {
+    grid-area: es;
+  }
 }
 
 .policy-row {
@@ -584,17 +713,47 @@ onMounted(() => {
   font-size: 0.85rem;
 }
 
-.check {
+.calc-fieldset {
+  min-width: 0;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-radius);
+  padding: 0.6rem 0.85rem;
+}
+
+.calc-fieldset legend {
+  font-size: 0.82rem;
+  color: var(--pm-accent);
+  padding: 0 0.35rem;
+}
+
+.calc-checkbox-row,
+.item-calc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.calc-checkbox {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.35rem;
+  font-size: 0.88rem;
   cursor: pointer;
 }
 
-.divider {
-  border: none;
-  border-top: 1px solid rgba(0, 229, 255, 0.18);
-  margin: 0.5rem 0;
+.calc-checkbox.compact {
+  font-size: 0.8rem;
+}
+
+.item-calc-label {
+  font-size: 0.78rem;
+  opacity: 0.75;
+}
+
+.apply-all-btn {
+  margin-left: auto;
+  color: var(--pm-accent);
 }
 
 .bank-list,
@@ -613,13 +772,14 @@ onMounted(() => {
   align-items: center;
   gap: 0.6rem;
   padding: 0.45rem 0.6rem;
-  border: 1px solid rgba(0, 229, 255, 0.2);
-  border-radius: 6px;
+  border: 1px solid var(--pm-border-subtle);
+  border-radius: var(--pm-radius);
 }
 
 .bank-prompt,
 .selected-prompt {
   flex: 1;
+  min-width: 0;
   font-size: 0.9rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -631,8 +791,8 @@ onMounted(() => {
   flex-direction: column;
   gap: 0.6rem;
   padding: 0.75rem;
-  border: 1px solid rgba(0, 229, 255, 0.25);
-  border-radius: 6px;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-radius);
 }
 
 .selected-top {
@@ -651,50 +811,5 @@ onMounted(() => {
   flex-wrap: wrap;
   gap: 0.85rem;
   align-items: flex-end;
-}
-
-.nav-btn {
-  padding: 0.55rem 1rem;
-  border: 1px solid rgba(0, 229, 255, 0.4);
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.nav-btn.small {
-  padding: 0.2rem 0.5rem;
-  font-size: 0.8rem;
-}
-
-.nav-btn.primary {
-  background: #00e5ff;
-  color: #0a0f14;
-  border-color: #00e5ff;
-  font-weight: 600;
-}
-
-.nav-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.muted {
-  opacity: 0.7;
-  font-size: 0.88rem;
-  margin: 0;
-}
-
-.msg {
-  margin: 0;
-  font-size: 0.88rem;
-}
-
-.msg.error {
-  color: #ff8a80;
-}
-
-.msg.ok {
-  color: #80e27e;
 }
 </style>

@@ -7,6 +7,16 @@ const identityStore = useIdentityStore();
 <template>
   <span v-if="identityStore.player" class="pseudonym-display">
     <span class="pseudonym-name">{{ identityStore.player.pseudonym }}</span>
-    <span v-if="identityStore.isGuest" class="guest-badge"> (Guest)</span>
+    <span v-if="identityStore.isGuest" class="pm-muted"> (Guest)</span>
   </span>
 </template>
+
+<style scoped>
+.pseudonym-display {
+  font-size: 0.9rem;
+}
+
+.pseudonym-name {
+  font-weight: 600;
+}
+</style>

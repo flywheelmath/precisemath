@@ -131,8 +131,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="student-grader">
-    <header class="sg-header">
+  <main class="pm-shell narrow">
+    <header class="view-header">
       <div>
         <h1>{{ studentLabel || 'Student Grading' }}</h1>
         <p v-if="detail" class="sg-total">
@@ -143,7 +143,7 @@ onMounted(() => {
       <div class="sg-nav">
         <button
           type="button"
-          class="action-btn"
+          class="pm-btn"
           :disabled="currentAttemptIdx <= 0"
           @click="goToAttempt(currentAttemptIdx - 1)"
         >
@@ -151,7 +151,7 @@ onMounted(() => {
         </button>
         <button
           type="button"
-          class="action-btn"
+          class="pm-btn"
           :disabled="currentAttemptIdx < 0 || currentAttemptIdx >= allAttempts.length - 1"
           @click="goToAttempt(currentAttemptIdx + 1)"
         >
@@ -160,32 +160,32 @@ onMounted(() => {
       </div>
     </header>
 
-    <div v-if="isLoading" class="state-banner">Loading student attempt...</div>
-    <div v-else-if="errorMessage && !detail" class="state-banner error">{{ errorMessage }}</div>
+    <div v-if="isLoading" class="pm-banner">Loading student attempt...</div>
+    <div v-else-if="errorMessage && !detail" class="pm-banner error">{{ errorMessage }}</div>
 
     <template v-else-if="detail">
-      <p v-if="errorMessage" class="inline-error">{{ errorMessage }}</p>
+      <p v-if="errorMessage" class="pm-msg error">{{ errorMessage }}</p>
 
       <article
         v-for="(item, idx) in detail.items"
         :key="item.item_id"
-        class="item-card"
+        class="pm-card"
         :class="{ 'needs-grade': item.needs_manual_grade }"
       >
         <div class="item-head">
           <span>
             <strong>Q{{ idx + 1 }}</strong> · {{ item.interaction_type }}
           </span>
-          <span v-if="item.needs_manual_grade" class="badge">Needs grading</span>
-          <span v-else class="badge ok">Scored</span>
+          <span v-if="item.needs_manual_grade" class="pm-badge mid">Needs grading</span>
+          <span v-else class="pm-badge high">Scored</span>
         </div>
 
         <p class="item-prompt">{{ localizeContent(item.prompt, currentLocale) }}</p>
         <pre class="item-response">{{ formatResponse(item) }}</pre>
 
         <div v-if="item.response_id" class="override-row">
-          <label>
-            Score (0–{{ item.max_points }})
+          <label class="pm-field compact">
+            <span>Score (0–{{ item.max_points }})</span>
             <input
               v-model="draftScores[item.response_id]"
               type="number"
@@ -194,43 +194,34 @@ onMounted(() => {
               :max="item.max_points"
             />
           </label>
-          <label class="feedback-field">
-            Feedback
+          <label class="pm-field feedback-field">
+            <span>Feedback</span>
             <input v-model="draftFeedback[item.response_id]" type="text" />
           </label>
           <button
             type="button"
-            class="action-btn primary"
+            class="pm-btn primary"
             :disabled="savingId === item.response_id"
             @click="saveOverride(item)"
           >
             {{ savingId === item.response_id ? 'Saving...' : 'Save / Override' }}
           </button>
         </div>
-        <p v-else class="inline-muted">Student did not submit a response for this item.</p>
+        <p v-else class="pm-muted">Student did not submit a response for this item.</p>
       </article>
     </template>
   </main>
 </template>
 
 <style scoped>
-.student-grader {
-  max-width: 58rem;
-  margin: 0 auto;
-  padding: 1.5rem 1rem 3rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.sg-header {
+.view-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
 }
 
-.sg-header h1 {
+.view-header h1 {
   margin: 0;
   font-size: 1.5rem;
 }
@@ -245,17 +236,8 @@ onMounted(() => {
   gap: 0.5rem;
 }
 
-.item-card {
-  padding: 1rem 1.15rem;
-  border: 1px solid rgba(0, 229, 255, 0.25);
-  border-radius: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-}
-
-.item-card.needs-grade {
-  border-color: rgba(255, 183, 77, 0.65);
+.pm-card.needs-grade {
+  border-color: var(--pm-warning-border);
 }
 
 .item-head {
@@ -265,19 +247,6 @@ onMounted(() => {
   font-size: 0.9rem;
 }
 
-.badge {
-  padding: 0.1rem 0.45rem;
-  border-radius: 4px;
-  font-size: 0.75rem;
-  border: 1px solid rgba(255, 183, 77, 0.6);
-  color: #ffb74d;
-}
-
-.badge.ok {
-  border-color: rgba(0, 229, 255, 0.5);
-  color: #00e5ff;
-}
-
 .item-prompt {
   margin: 0;
 }
@@ -285,8 +254,8 @@ onMounted(() => {
 .item-response {
   margin: 0;
   padding: 0.65rem 0.8rem;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 6px;
+  border: 1px solid var(--pm-border-subtle);
+  border-radius: var(--pm-radius);
   white-space: pre-wrap;
   font-family: inherit;
 }
@@ -298,67 +267,8 @@ onMounted(() => {
   gap: 0.65rem;
 }
 
-.override-row label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.82rem;
-}
-
-.override-row input {
-  padding: 0.4rem 0.55rem;
-  border: 1px solid rgba(0, 229, 255, 0.35);
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-}
-
 .feedback-field {
   flex: 1;
   min-width: 12rem;
-}
-
-.action-btn {
-  padding: 0.45rem 0.9rem;
-  border: 1px solid rgba(0, 229, 255, 0.4);
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.action-btn.primary {
-  background: #00e5ff;
-  color: #0a0f14;
-  border-color: #00e5ff;
-  font-weight: 600;
-}
-
-.action-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.inline-error {
-  margin: 0;
-  color: #ff8a80;
-  font-size: 0.85rem;
-}
-
-.inline-muted {
-  margin: 0;
-  opacity: 0.65;
-  font-size: 0.85rem;
-}
-
-.state-banner {
-  padding: 1rem;
-  border-radius: 6px;
-  border: 1px solid rgba(0, 229, 255, 0.3);
-}
-
-.state-banner.error {
-  border-color: #ff5252;
-  color: #ff8a80;
 }
 </style>

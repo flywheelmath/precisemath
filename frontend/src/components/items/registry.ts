@@ -6,8 +6,8 @@ import NumericalInputRenderer from './NumericalInputRenderer.vue';
 import ConstructedResponseEditor from './ConstructedResponseEditor.vue';
 
 export const ITEM_RENDERER_REGISTRY: Partial<Record<InteractionType, Component>> = {
-  mc: MultipleChoiceRenderer,
-  sata: SelectAllRenderer,
+  multiple_choice: MultipleChoiceRenderer,
+  select_all: SelectAllRenderer,
   numerical: NumericalInputRenderer,
   constructed_response: ConstructedResponseEditor,
 }

@@ -99,41 +99,41 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="grader-shell">
-    <header class="grader-header">
+  <main class="pm-shell narrow">
+    <header class="view-header">
       <h1>Speed Grader</h1>
-      <span v-if="queue.length > 0" class="queue-count">
+      <span v-if="queue.length > 0" class="pm-muted">
         {{ queue.length }} remaining
       </span>
     </header>
 
-    <div v-if="isLoading" class="state-banner">Loading grading queue...</div>
-    <div v-else-if="errorMessage && !currentEntry" class="state-banner error">
+    <div v-if="isLoading" class="pm-banner">Loading grading queue...</div>
+    <div v-else-if="errorMessage && !currentEntry" class="pm-banner error">
       {{ errorMessage }}
     </div>
-    <div v-else-if="!currentEntry" class="state-banner">
+    <div v-else-if="!currentEntry" class="pm-banner">
       All constructed responses are graded.
     </div>
 
-    <section v-else class="grader-card">
+    <section v-else class="pm-card">
       <div class="meta-row">
         <strong>{{ resolveStudentName(currentEntry.player_id, currentEntry.pseudonym) }}</strong>
         <strong>{{ displayName(currentEntry) }}</strong>
         <span>Item {{ currentIndex + 1 }} of {{ queue.length }}</span>
       </div>
 
-      <div class="prompt-block">
-        <h2>Prompt</h2>
+      <div>
+        <h2 class="section-label">Prompt</h2>
         <p>{{ localizeContent(currentEntry.prompt, currentLocale) }}</p>
       </div>
 
-      <div class="response-block">
-        <h2>Student Response</h2>
+      <div>
+        <h2 class="section-label">Student Response</h2>
         <p class="response-text">{{ currentEntry.response_text || '(empty)' }}</p>
       </div>
 
       <form class="grade-form" @submit.prevent="handleSave">
-        <label class="field">
+        <label class="pm-field">
           <span>Score (0 – {{ currentEntry.max_points }})</span>
           <input
             v-model="scoreInput"
@@ -145,17 +145,17 @@ onMounted(() => {
           />
         </label>
 
-        <label class="field">
+        <label class="pm-field">
           <span>Feedback (optional)</span>
           <textarea v-model="feedbackInput" rows="2" />
         </label>
 
-        <p v-if="errorMessage" class="inline-error">{{ errorMessage }}</p>
+        <p v-if="errorMessage" class="pm-msg error">{{ errorMessage }}</p>
 
         <footer class="grader-footer">
           <button
             type="button"
-            class="action-btn"
+            class="pm-btn"
             :disabled="currentIndex === 0 || isSaving"
             @click="currentIndex -= 1; syncInputs()"
           >
@@ -164,14 +164,14 @@ onMounted(() => {
 
           <button
             type="button"
-            class="action-btn"
+            class="pm-btn"
             :disabled="currentIndex >= queue.length - 1 || isSaving"
             @click="currentIndex += 1; syncInputs()"
           >
             Skip
           </button>
 
-          <button type="submit" class="action-btn primary" :disabled="isSaving">
+          <button type="submit" class="pm-btn primary" :disabled="isSaving">
             {{ isSaving ? 'Saving...' : 'Save & Next' }}
           </button>
         </footer>
@@ -181,38 +181,15 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.grader-shell {
-  max-width: 52rem;
-  margin: 0 auto;
-  padding: 1.5rem 1rem 3rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.grader-header {
+.view-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
 
-.grader-header h1 {
+.view-header h1 {
   margin: 0;
   font-size: 1.5rem;
-}
-
-.queue-count {
-  font-size: 0.9rem;
-  opacity: 0.8;
-}
-
-.grader-card {
-  padding: 1.25rem;
-  border: 1px solid rgba(0, 229, 255, 0.28);
-  border-radius: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
 }
 
 .meta-row {
@@ -222,8 +199,7 @@ onMounted(() => {
   opacity: 0.85;
 }
 
-.prompt-block h2,
-.response-block h2 {
+.section-label {
   margin: 0 0 0.35rem;
   font-size: 0.9rem;
   text-transform: uppercase;
@@ -234,8 +210,8 @@ onMounted(() => {
 .response-text {
   margin: 0;
   padding: 0.85rem;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 6px;
+  border: 1px solid var(--pm-border-subtle);
+  border-radius: var(--pm-radius);
   white-space: pre-wrap;
 }
 
@@ -245,64 +221,9 @@ onMounted(() => {
   gap: 0.85rem;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  font-size: 0.9rem;
-}
-
-.field input,
-.field textarea {
-  padding: 0.5rem 0.65rem;
-  border: 1px solid rgba(0, 229, 255, 0.35);
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  font-family: inherit;
-}
-
 .grader-footer {
   display: flex;
   justify-content: flex-end;
   gap: 0.65rem;
-}
-
-.action-btn {
-  padding: 0.45rem 0.95rem;
-  border: 1px solid rgba(0, 229, 255, 0.4);
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.action-btn.primary {
-  background: #00e5ff;
-  color: #0a0f14;
-  border-color: #00e5ff;
-  font-weight: 600;
-}
-
-.action-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.inline-error {
-  margin: 0;
-  color: #ff8a80;
-  font-size: 0.85rem;
-}
-
-.state-banner {
-  padding: 1rem;
-  border-radius: 6px;
-  border: 1px solid rgba(0, 229, 255, 0.3);
-}
-
-.state-banner.error {
-  border-color: #ff5252;
-  color: #ff8a80;
 }
 </style>

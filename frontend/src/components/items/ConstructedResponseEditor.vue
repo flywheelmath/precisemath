@@ -221,6 +221,17 @@ function createMathField(initialLatex = ''): MathfieldElement {
     }
   })
 
+  mf.addEventListener('move-out', (e: Event) => {
+    const detail = (e as CustomEvent<{ direction: 'forward' | 'backward' | 'upward' | 'downward' }>).detail
+    if (detail.direction === 'forward') {
+      e.preventDefault()
+      moveCaretOutside(mf, 'after')
+    } else if (detail.direction === 'backward') {
+      e.preventDefault()
+      moveCaretOutside(mf, 'before')
+    }
+  })
+
   return mf
 }
 
@@ -243,6 +254,34 @@ function moveCaretAfterNode(node: Node): void {
   const sel = window.getSelection()
   sel?.removeAllRanges()
   sel?.addRange(range)
+}
+
+function moveCaretOutside(mf: MathfieldElement, side: 'after' | 'before'): void {
+  const parent = mf.parentNode
+  if (!parent) return
+
+  let target = side === 'after' ? mf.nextSibling : mf.previousSibling
+
+  // Ensure there is an actual text node to land in
+  if (!target || target.nodeType !== Node.TEXT_NODE) {
+    target = document.createTextNode('\u00A0') // non-breaking space or ' '
+    if (side === 'after') {
+      parent.insertBefore(target, mf.nextSibling)
+    } else {
+      parent.insertBefore(target, mf)
+    }
+  }
+
+  mf.blur()
+  const sel = window.getSelection()
+  if (!sel) return
+
+  const range = document.createRange()
+  const offset = side === 'after' ? 0 : (target.textContent?.length ?? 0)
+  range.setStart(target, offset)
+  range.collapse(true)
+  sel.removeAllRanges()
+  sel.addRange(range)
 }
 
 function removeMathField(mf: MathfieldElement): void {
@@ -570,7 +609,7 @@ onMounted(() => {
 }
 
 .cr-tool-btn:hover:not(:disabled) {
-  border-color: #00e5ff;
+  border-color: var(--pm-accent);
   background: rgba(0, 229, 255, 0.14);
 }
 
@@ -618,7 +657,7 @@ onMounted(() => {
 
 .cr-surface:focus {
   outline: none;
-  border-color: #00e5ff;
+  border-color: var(--pm-accent);
   box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.18);
 }
 
@@ -648,7 +687,7 @@ onMounted(() => {
 
 :deep(.inline-mf:focus-within) {
   outline: none;
-  border-color: #00e5ff;
+  border-color: var(--pm-accent);
   background: rgba(0, 229, 255, 0.14);
 }
 
@@ -685,7 +724,7 @@ onMounted(() => {
   padding: 0.42rem 0.55rem;
   border: none;
   background: transparent;
-  color: #00e5ff;
+  color: var(--pm-accent);
   font-size: 0.82rem;
   font-weight: 600;
   text-align: left;
@@ -726,7 +765,7 @@ onMounted(() => {
 }
 
 .sym-btn:hover:not(:disabled) {
-  border-color: #00e5ff;
+  border-color: var(--pm-accent);
   background: rgba(0, 229, 255, 0.14);
 }
 

@@ -35,19 +35,19 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <main class="auth-page">
-    <section class="auth-card">
+  <main class="pm-shell narrow">
+    <section class="pm-card auth-card">
       <h1>Change Password</h1>
 
-      <div v-if="localError || identityStore.error" class="auth-error" role="alert">
+      <div v-if="localError || identityStore.error" class="pm-banner error" role="alert">
         {{ localError || identityStore.error }}
       </div>
-      <div v-if="successMessage" class="auth-success" role="status">
+      <div v-if="successMessage" class="pm-msg ok" role="status">
         {{ successMessage }}
       </div>
 
       <form class="credentials-form" @submit.prevent="handleSubmit">
-        <div class="field">
+        <div class="pm-field">
           <label for="current-password">Current Password</label>
           <input
             id="current-password"
@@ -58,7 +58,7 @@ async function handleSubmit() {
           />
         </div>
 
-        <div class="field">
+        <div class="pm-field">
           <label for="new-password">New Password</label>
           <input
             id="new-password"
@@ -69,7 +69,7 @@ async function handleSubmit() {
           />
         </div>
 
-        <div class="field">
+        <div class="pm-field">
           <label for="confirm-password">Confirm New Password</label>
           <input
             id="confirm-password"
@@ -80,14 +80,31 @@ async function handleSubmit() {
           />
         </div>
 
-        <button type="submit" class="primary-btn" :disabled="identityStore.isLoading">
+        <button type="submit" class="pm-btn primary" :disabled="identityStore.isLoading">
           {{ identityStore.isLoading ? 'Updating...' : 'Update Password' }}
         </button>
       </form>
 
-      <button type="button" class="link-btn" @click="router.push('/')">
+      <button type="button" class="pm-btn link" @click="router.push('/')">
         Back to Dashboard
       </button>
     </section>
   </main>
 </template>
+
+<style scoped>
+.auth-card {
+  max-width: 26rem;
+  margin: 2rem auto 0;
+}
+
+.auth-card h1 {
+  margin: 0;
+}
+
+.credentials-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+</style>

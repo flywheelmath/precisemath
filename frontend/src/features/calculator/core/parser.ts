@@ -120,9 +120,9 @@ export function parseAndCompile(
   rawInput: string,
   userFns: UserFunctionMap,
 ): CompiledEntry {
-  const { expr: raw, domain } = extractDomainClamp(rawInput)
+  const normalized = latexToExpr(rawInput)
+  const { expr, domain } = extractDomainClamp(normalized)
 
-  const expr = latexToExpr(raw)
   if (!expr) throw new Error('Empty expression')
 
   const { lhs, op, rhs } = splitRelation(expr)

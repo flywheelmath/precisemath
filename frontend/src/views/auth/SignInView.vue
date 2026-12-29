@@ -65,14 +65,14 @@ function toggleMode() {
 </script>
 
 <template>
-  <main class="auth-page">
-    <section class="auth-card">
+  <main class="pm-shell narrow">
+    <section class="pm-card auth-card">
       <h1>Sign In</h1>
-      <p class="auth-subtitle">
+      <p class="pm-muted">
         Signing in with Google automatically creates an account if you are new.
       </p>
 
-      <div v-if="identityStore.error" class="auth-error" role="alert">
+      <div v-if="identityStore.error" class="pm-banner error" role="alert">
         {{ identityStore.error }}
       </div>
 
@@ -80,12 +80,12 @@ function toggleMode() {
         <GoogleLogin :client-id="googleClientId" :callback="handleGoogleSuccess" />
       </div>
 
-      <button type="button" class="link-btn" @click="toggleCredentialsForm">
+      <button type="button" class="pm-btn link" @click="toggleCredentialsForm">
         {{ showCredentialsForm ? 'Hide username and password form' : 'Use username and password instead' }}
       </button>
 
       <form v-if="showCredentialsForm" class="credentials-form" @submit.prevent="handleCredentialsSubmit">
-        <div class="field">
+        <div class="pm-field">
           <label for="identifier">Username or Email</label>
           <input
             id="identifier"
@@ -96,7 +96,7 @@ function toggleMode() {
           />
         </div>
 
-        <div class="field">
+        <div class="pm-field">
           <label for="password">Password</label>
           <input
             id="password"
@@ -107,11 +107,11 @@ function toggleMode() {
           />
         </div>
 
-        <button type="submit" class="primary-btn" :disabled="identityStore.isLoading">
+        <button type="submit" class="pm-btn primary" :disabled="identityStore.isLoading">
           {{ identityStore.isLoading ? 'Please wait...' : (isSignUpMode ? 'Create Account' : 'Sign In') }}
         </button>
 
-        <button type="button" class="link-btn" @click="toggleMode">
+        <button type="button" class="pm-btn link" @click="toggleMode">
           {{ isSignUpMode ? 'Already have an account? Sign in' : 'Need an account? Create one' }}
         </button>
       </form>
@@ -119,7 +119,7 @@ function toggleMode() {
       <div class="guest-section">
         <button
           type="button"
-          class="secondary-btn"
+          class="pm-btn full-w"
           :disabled="identityStore.isLoading"
           @click="handleContinueAsGuest"
         >
@@ -129,3 +129,36 @@ function toggleMode() {
     </section>
   </main>
 </template>
+
+<style scoped>
+.auth-card {
+  max-width: 26rem;
+  margin: 2rem auto 0;
+  text-align: center;
+}
+
+.auth-card h1 {
+  margin: 0;
+}
+
+.google-wrapper {
+  display: flex;
+  justify-content: center;
+}
+
+.credentials-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  text-align: left;
+}
+
+.guest-section {
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--pm-border-subtle);
+}
+
+.full-w {
+  width: 100%;
+}
+</style>

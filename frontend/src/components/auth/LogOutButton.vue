@@ -12,7 +12,7 @@ async function handleLogout() {
 </script>
 
 <template>
-  <button type="button" class="logout-btn" @click="handleLogout">
+  <button type="button" class="pm-btn danger small" @click="handleLogout">
     Log Out
   </button>
 </template>

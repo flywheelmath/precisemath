@@ -1,0 +1,347 @@
+:root {
+  /* Core palette */
+  --pm-bg: #0a0f14;
+  --pm-surface: #0d151d;
+  --pm-surface-elevated: #111c27;
+  --pm-accent: #00e5ff;
+  --pm-accent-ink: #0a0f14;
+  --pm-accent-soft: rgba(0, 229, 255, 0.08);
+  --pm-accent-hover: rgba(0, 229, 255, 0.14);
+
+  /* Borders */
+  --pm-border: rgba(0, 229, 255, 0.25);
+  --pm-border-strong: rgba(0, 229, 255, 0.4);
+  --pm-border-subtle: rgba(0, 229, 255, 0.16);
+
+  /* Status colors */
+  --pm-danger: #ff8a80;
+  --pm-danger-border: rgba(255, 82, 82, 0.45);
+  --pm-danger-soft: rgba(255, 82, 82, 0.14);
+  --pm-warning: #ffe0b2;
+  --pm-warning-border: #ffb74d;
+  --pm-warning-soft: rgba(255, 183, 77, 0.12);
+  --pm-ok: #80e27e;
+
+  /* Geometry */
+  --pm-radius-sm: 4px;
+  --pm-radius: 6px;
+  --pm-radius-lg: 8px;
+}
+
+/* --- Layout Shells, Cards --- */
+
+.pm-shell {
+  max-width: 74rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.pm-shell.narrow {
+  max-width: 48rem;
+}
+
+.pm-card,
+.pm-panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.25rem;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-radius-lg);
+}
+
+.pm-divider {
+  border: none;
+  border-top: 1px solid var(--pm-border-subtle);
+  margin: 0.5rem 0;
+}
+
+/* --- Buttons --- */
+
+.pm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--pm-border-strong);
+  border-radius: var(--pm-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.pm-btn:hover:not(:disabled) {
+  border-color: var(--pm-accent);
+  background: var(--pm-accent-soft);
+}
+
+.pm-btn.primary {
+  background: var(--pm-accent);
+  color: var(--pm-accent-ink);
+  border-color: var(--pm-accent);
+  font-weight: 600;
+}
+
+.pm-btn.primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.pm-btn.small {
+  padding: 0.22rem 0.55rem;
+  font-size: 0.8rem;
+}
+
+.pm-btn.danger {
+  color: var(--pm-danger);
+  border-color: var(--pm-danger-border);
+}
+
+.pm-btn.danger:hover:not(:disabled) {
+  border-color: #ff5252;
+  background: var(--pm-danger-soft);
+}
+
+.pm-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* --- Form Controls --- */
+
+.pm-field {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+}
+
+.pm-field.inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pm-field.compact {
+  min-width: 7rem;
+}
+
+.pm-field input,
+.pm-field textarea,
+.pm-field select,
+.pm-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.pm-field input:focus,
+.pm-field textarea:focus,
+.pm-field select:focus,
+.pm-input:focus {
+  outline: none;
+  border-color: var(--pm-accent);
+  box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.18);
+}
+
+.pm-field input:disabled,
+.pm-field textarea:disabled,
+.pm-field select:disabled,
+.pm-input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pm-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+/* --- Banners, Status Text --- */
+
+.pm-banner {
+  padding: 1rem;
+  border-radius: var(--pm-radius);
+  border: 1px solid var(--pm-border);
+}
+
+.pm-banner.error {
+  border-color: var(--pm-danger-border);
+  color: var(--pm-danger);
+}
+
+.pm-banner.warning {
+  border-color: var(--pm-warning-border);
+  background: var(--pm-warning-soft);
+  color: var(--pm-warning);
+}
+
+.pm-muted {
+  opacity: 0.7;
+  font-size: 0.88rem;
+  margin: 0;
+}
+
+.pm-msg {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.pm-msg.error {
+  color: var(--pm-danger);
+}
+
+.pm-msg.ok {
+  color: var(--pm-ok);
+}
+
+.pm-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(5, 10, 16, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.pm-modal {
+  width: min(46rem, 100%);
+  max-height: 88vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-radius-lg);
+  background: var(--pm-surface);
+}
+
+.pm-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.pm-table th,
+.pm-table td {
+  text-align: left;
+  padding: 0.65rem 0.6rem;
+  border-bottom: 1px solid var(--pm-border-subtle);
+  vertical-align: top;
+}
+
+.pm-badge {
+  display: inline-block;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.pm-badge.low {
+  background: rgba(255, 82, 82, 0.18);
+  color: #ff8a80;
+}
+
+.pm-badge.mid {
+  background: rgba(255, 183, 77, 0.18);
+  color: #ffb74d;
+}
+
+.pm-badge.high {
+  background: rgba(0, 229, 255, 0.16);
+  color: var(--pm-accent);
+}
+
+.pm-btn.danger {
+  border-color: #ff5252;
+  color: #ff8a80;
+}
+
+.pm-btn.danger:hover:not(:disabled) {
+  background: rgba(255, 82, 82, 0.16);
+}
+
+.pm-btn.link {
+  border: none;
+  background: transparent;
+  padding: 0.25rem 0;
+  color: var(--pm-accent);
+  text-decoration: underline;
+  font-size: 0.9rem;
+}
+
+.pm-btn.link:hover:not(:disabled) {
+  opacity: 0.85;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.pm-choice-list {
+  border: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.pm-choice-option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.pm-choice-option:hover:not(.disabled) {
+  border-color: var(--pm-accent);
+  background: var(--pm-accent-soft);
+}
+
+.pm-choice-option.selected {
+  border-color: var(--pm-accent);
+  background: var(--pm-accent-soft);
+}
+
+.pm-choice-option.disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pm-choice-label {
+  flex: 1;
+  cursor: inherit;
+  line-height: 1.4;
+}

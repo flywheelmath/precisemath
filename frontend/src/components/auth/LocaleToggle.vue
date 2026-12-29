@@ -29,7 +29,7 @@ function select(next: SupportedLocale): void {
       :aria-pressed="currentLocale === 'en'"
       @click="select('en')"
     >
-      EN
+      English
     </button>
     <button
       type="button"
@@ -38,7 +38,7 @@ function select(next: SupportedLocale): void {
       :aria-pressed="currentLocale === 'es'"
       @click="select('es')"
     >
-      ES
+      Español
     </button>
   </div>
 </template>
@@ -46,7 +46,7 @@ function select(next: SupportedLocale): void {
 <style scoped>
 .locale-toggle {
   display: inline-flex;
-  border: 1px solid rgba(0, 229, 255, 0.35);
+  border: 1px solid var(--pm-border);
   border-radius: 4px;
   overflow: hidden;
   background: transparent;
@@ -70,13 +70,13 @@ function select(next: SupportedLocale): void {
 }
 
 .locale-btn.active {
-  background: #00e5ff;
-  color: #0a0f14;
+  background: var(--pm-accent);
+  color: var(--pm-accent-ink);
   opacity: 1;
 }
 
 .locale-btn:focus-visible {
-  outline: 2px solid #00e5ff;
+  outline: 2px solid var(--pm-accent);
   outline-offset: -2px;
 }
 </style>
