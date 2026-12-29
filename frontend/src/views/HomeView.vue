@@ -1,11 +1,15 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useIdentityStore } from '@/stores/identity';
 import PseudonymDisplay from '@/components/auth/PseudonymDisplay.vue';
 import LogOutButton from '@/components/auth/LogOutButton.vue';
+import LocaleToggle from '@/components/auth/LocaleToggle.vue';
 
 const identityStore = useIdentityStore();
-const router = useRouter()
+const router = useRouter();
+
+const isAdmin = computed(() => Boolean(identityStore.player?.is_staff));
 </script>
 
 <template>
@@ -29,13 +33,14 @@ const router = useRouter()
             Sign In
           </button>
         </template>
+        <LocaleToggle />
       </div>
     </header>
 
     <section class="hub-grid">
       <router-link to="/assessments" class="hub-card">
         <h2>Assessments</h2>
-        <p>Take an assessment</p>
+        <p>{{ isAdmin ? 'Take, proctor, or grade assessments' : 'Take an assessment' }}</p>
       </router-link>
 
       <router-link to="/practice" class="hub-card">
@@ -99,5 +104,9 @@ const router = useRouter()
 .hub-card p {
   margin: 0;
   opacity: 0.8;
+}
+
+.admin-card { 
+  border-color: #00e5ff; 
 }
 </style>

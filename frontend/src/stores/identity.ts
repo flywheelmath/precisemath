@@ -161,7 +161,7 @@ export const useIdentityStore = defineStore('identity', () => {
       });
     }
     catch (err: any) {
-      error.value = err.response?.data?.detal || 'Could not change password.';
+      error.value = err.response?.data?.detail || 'Could not change password.';
       throw err;
     }
     finally {
@@ -177,7 +177,7 @@ export const useIdentityStore = defineStore('identity', () => {
       clearIdentity();
     }
     catch (err: any) {
-      error.value = err.response?.data?.detal || 'Could not delete account.';
+      error.value = err.response?.data?.detail || 'Could not delete account.';
       throw err;
     }
     finally {

@@ -23,6 +23,38 @@ const router = createRouter({
       meta: { title: 'Assessments — PreciseMath' },
     },
     {
+      path: '/assessments/:assessmentId',
+      name: 'assessment-session',
+      component: () => import('@/views/engine/SessionView.vue'),
+      meta: { title: 'Assessment — PreciseMath' },
+    },
+    {
+      path: '/teacher/assessments/new',
+      name: 'assessment-builder',
+      component: () => import('@/views/teacher/AssessmentBuilderView.vue'),
+      meta: { title: 'Assessment Builder — PreciseMath' },
+    },
+    {
+      path: '/teacher/assessments/:assessmentId/proctor',
+      name: 'assessment-proctor',
+      component: () => import('@/views/teacher/ProctorView.vue'),
+    },
+    {
+      path: '/teacher/assessments/:assessmentId/grade',
+      name: 'assessment-speed-grader',
+      component: () => import('@/views/teacher/SpeedGraderView.vue'),
+    },
+    {
+      path: '/teacher/assessments/:assessmentId/attempts/:attemptId/grade',
+      name: 'student-grader',
+      component: () => import('@/views/teacher/StudentGraderView.vue'),
+    },
+    {
+      path: '/teacher/assessments/:assessmentId/analytics',
+      name: 'assessment-analytics',
+      component: () => import('@/views/teacher/AnalyticsView.vue'),
+    },
+    {
       path: '/practice',
       name: 'practice',
       component: () => import('@/views/PracticeView.vue'),

@@ -1,0 +1,47 @@
+{
+  "common": {
+    "loading": "Cargando...",
+    "submit": "Enviar",
+    "next": "Siguiente",
+    "back": "Atrás",
+    "cancel": "Cancelar",
+    "confirm": "Confirmar",
+    "retry": "Reintentar",
+    "language": "Idioma"
+  },
+  "auth": {
+    "signIn": "Iniciar sesión",
+    "signOut": "Cerrar sesión",
+    "continueAsGuest": "Continuar como invitado",
+    "changePassword": "Cambiar contraseña",
+    "deleteAccount": "Eliminar cuenta"
+  },
+  "engine": {
+    "questionOf": "Pregunta {current} de {total} ",
+    "saveResponse": "Guardar respuesta",
+    "responseSaved": "Guardado",
+    "submitAssessment": "Enviar evaluación",
+    "assessmentLocked": "Este intento ha sido bloqueado.",
+    "askTeacherToUnlock": "Pide al supervisor que desbloquee tu sesión.",
+    "reviewTitle": "Revisar y enviar",
+    "reviewSubtitle": "Selecciona cualquier pregunta para volver y editar tu respuesta, o envía tus respuestas finales.",
+    "answered": "Respondida",
+    "unanswered": "Sin respuesta",
+    "responseRequired": "Por favor ingresa una respuesta antes de pasar a otra pregunta.",
+    "submitFinal": "Enviar respuestas finales"
+  },
+  "proctoring": {
+    "warningTitle": "Advertencia: Permanece en esta pestaña",
+    "visibilityWarning": "Regresa a la prueba de inmediato o tu sesión se bloqueará en {seconds}s.",
+    "blurWarning": "Se perdió el foco de la ventana. Regresa en {seconds}s para evitar el bloqueo.",
+    "fullscreenRequired": "Se requiere pantalla completa para esta evaluación.",
+    "enterFullscreen": "Volver a pantalla completa",
+    "lockedReasonVisibility": "Bloqueado por salir de la pestaña de evaluación.",
+    "lockedReasonBlur": "Bloqueado por pérdida prolongada del foco de la ventana.",
+    "lockedReasonFullscreen": "Bloqueado por salir del modo de pantalla completa.",
+    "lockedReasonManual": "Bloqueado por el supervisor."
+  },
+  "nav": {
+    "assessments": "Evaluaciones"
+  }
+}

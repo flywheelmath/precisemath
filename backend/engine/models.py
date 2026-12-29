@@ -15,6 +15,7 @@ class Player(models.Model):
     domain_identifier = models.UUIDField(default=uuid.uuid4, unique=True, db_index=True)
     pseudonym = models.CharField(max_length=64)
     is_guest = models.BooleanField(default=False)
+    is_staff = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -52,7 +53,7 @@ class AssessmentItem(models.Model):
         MC = "mc", "Multiple Choice"
         SATA = "sata", "Select All That Apply"
         NUMERICAL = "numerical", "Numerical Input"
-        CONSTRUCTED = "constructed", "Constructed Response"
+        CONSTRUCTED_RESPONSE = "constructed_response", "Constructed Response"
         GRAPH_PARABOLA = "graph_parabola", "Graph: Parabola"
         GRAPH_TRANSFORMATION = "graph_transformation", "Graph: Transformation"
         GRAPH_SYSTEM_INEQ = "graph_system_ineq", "Graph: System of Inequalities"
@@ -63,6 +64,7 @@ class AssessmentItem(models.Model):
     item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="placements")
     order = models.PositiveIntegerField(default=0)
     interaction_type = models.CharField(max_length=40, choices=InteractionType.choices)
+    calculator_active = models.BooleanField(default=True)
     scoring_strategy = models.CharField(max_length=50, default="exact_match")
     max_points = models.FloatField(default=1.0)
 

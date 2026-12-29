@@ -32,5 +32,6 @@ def create_guest_player() -> Player:
     seed = str(uuid.uuid4())
     return Player.objects.create(
         is_guest=True,
+        is_staff=False,
         pseudonym=generate_pseudonym(seed),
     )

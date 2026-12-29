@@ -17,9 +17,11 @@
   "dependencies": {
     "axios": "^1.18.1",
     "katex": "^0.18.1",
+    "mathlive": "^0.111.4",
     "pinia": "^3.0.4",
     "vue": "^3.5.38",
     "vue-chartjs": "^5.3.4",
+    "vue-i18n": "^11.6.0",
     "vue-router": "^5.1.0",
     "vue3-google-login": "^2.1.4",
     "vue3-google-signin": "^2.1.1"

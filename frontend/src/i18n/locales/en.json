@@ -1,0 +1,47 @@
+{
+  "common": {
+    "loading": "Loading...",
+    "submit": "Submit",
+    "next": "Next",
+    "back": "Back",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "retry": "Retry",
+    "language": "Language"
+  },
+  "auth": {
+    "signIn": "Sign In",
+    "signOut": "Log Out",
+    "continueAsGuest": "Continue as Guest",
+    "changePassword": "Change Password",
+    "deleteAccount": "Delete Account"
+  },
+  "engine": {
+    "questionOf": "Question {current} of {total} ",
+    "saveResponse": "Save Response",
+    "responseSaved": "Saved",
+    "submitAssessment": "Submit Assessment",
+    "assessmentLocked": "This attempt has been locked.",
+    "askTeacherToUnlock": "Ask proctor to unlock your session.",
+    "reviewTitle": "Review and Submit",
+    "reviewSubtitle": "Select any question to return and edit your answer, or submit your final answers.",
+    "answered": "Answered",
+    "unanswered": "Unanswered",
+    "responseRequired": "Please enter a response before moving to the another question.",
+    "submitFinal": "Submit Final Answers."
+  },
+  "proctoring": {
+    "warningTitle": "Warning: Stay on this tab",
+    "visibilityWarning": "Return to the test immediately or your session will lock in {seconds}s.",
+    "blurWarning": "Window focus lost. Return within {seconds}s to avoid being locked out.",
+    "fullscreenRequired": "Fullscreen mode is required for this assessment.",
+    "enterFullscreen": "Return to Fullscreen",
+    "lockedReasonVisibility": "Locked due to leaving the assessment tab.",
+    "lockedReasonBlur": "Locked due to extended loss of window focus.",
+    "lockedReasonFullscreen": "Locked due to exiting fullscreen mode.",
+    "lockedReasonManual": "Locked by proctor."
+  },
+  "nav": {
+    "assessments": "Assessments"
+  }
+}
