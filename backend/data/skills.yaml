@@ -1,0 +1,75 @@
+# data/skills.yaml
+
+Coordinate Plane:
+  - Identify axis
+  - Graph vertical and horizontal lines in first quadrant
+  - Plot points in first quadrant
+  - Graph vertical and horizontal lines
+  - Plot points
+  - Identify quadrant
+
+Graphing lines:
+  - Graph line
+  - Find slope from table
+  - Find slope from points
+  - Find slope from graph
+  - Write linear equation for linear table
+  - Write linear equation for line through two points
+  - Write linear equation for graphed line
+
+Solving linear equations:
+  - Solve additive one-step equation
+  - Solve multiplicative one-step equation
+  - Solve one-step equation
+  - Solve two-step equation
+  - Solve multi-step equation with variables on both sides
+  - Solve multi-step equation with brackets
+  - Solve linear inequality
+
+Systems of linear relations:
+  - Solve by substitution
+  - Solve by elimination
+  - Solve by graphing
+  - Model scenario as a system of linear relations
+
+Transformations:
+  - Describe transformation represented in function notation
+  - Graph transformed function
+
+Graphing parabolas:
+  - Graph parabola from vertex form
+  - Graph parabola from factored form
+  - Graph parabola from standard form
+
+Solving quadratic equations:
+  - Solve using square-root property
+  - Solve using the zero-product property
+  - Solve by factoring
+  - Solve by completing the square
+  - Solve using the Quadratic Formula
+
+Exponential:
+  - Graph exponential function
+  - Identify exponential growth or decay factor
+  - Model scenario using exponential function
+  - Compare linear and exponential growth
+
+Statistics:
+  - Estimate the correlation coefficient of a scatter plot
+  - Use technology to compute a regression equation
+  - Use regression equation to compute predicted value
+  - Compute residual value
+
+Sequences:
+  - Evaluate a given term of an explicit sequence
+  - Evaluate a given term of a recursive sequence
+  - Write an explicit formula for an arithmetic sequence 
+  - Write an explicit formula for a geometric sequence
+
+State-Test Problem Schema:
+  - Linear models involving two-rate combination
+  - Linear models involving constant rates and data points
+  - Quadratic modeling involving projectile motion
+  - Quadratic modeling involving area problems
+  - Comparing linear and exponential models
+  - Interpret and analyze a model given by regression equation
