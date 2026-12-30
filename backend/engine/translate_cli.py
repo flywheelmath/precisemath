@@ -5,16 +5,21 @@ import argostranslate.translate
 
 def main() -> None:
     payload = json.load(sys.stdin)
-    text = payload.get("text", "")
     source = payload.get("source", "en")
     target = payload.get("target", "es")
+    texts = payload.get("texts")
 
-    if not text.strip():
-        print(json.dumps({"translated": ""}))
+    if texts is not None:
+        translated = [
+            argostranslate.translate.translate(t, source, target) if t.strip() else ""
+            for t in texts
+        ]
+        print(json.dumps({"translated": translated}))
         return
 
-    translated = argostranslate.translate.translate(text, source, target)
-    print(json.dumps({"translated": translated}))
+    text = payload.get("text", "")
+    result = argostranslate.translate.translate(text, source, target) if text.strip() else ""
+    print(json.dumps({"translated": result}))
 
 
 if __name__ == "__main__":
