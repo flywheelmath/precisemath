@@ -1,3 +1,4 @@
+// src/services/engineApi.ts
 import api from '@/services/api';
 import type { AssessmentItemDTO, PlayerResponsePayload } from '@/domain/items';
 
@@ -5,7 +6,7 @@ export interface EngineItem {
   id: string;
   interaction_type: string;
   content: Record<string, unknown>;
-  config: Record<string, unknwon>;
+  config: Record<string, unknown>;
   max_points: number;
 }
 
@@ -13,7 +14,7 @@ export interface StartAttemptResponse {
   attempt_id: string;
   assessment: {
     id: string;
-    title: { en?: string; es?: string} | string;
+    title: { en?: string; es?: string } | string;
     force_fullscreen: boolean;
     lock_on_exit: boolean;
     time_limit_seconds: number | null;
@@ -54,7 +55,7 @@ export async function saveItemResponse(
     assessment_item_id: assessmentItemId,
     item_id: itemId,
     payload,
-  })
+  });
 }
 
 export async function submitResponse(
@@ -69,7 +70,6 @@ export async function submitResponse(
   return data;
 }
 
-
 export async function submitAttempt(
   attemptId: string,
 ): Promise<{ attempt_id: string; submitted_at: string }> {
@@ -79,12 +79,11 @@ export async function submitAttempt(
 
 export async function lockAttempt(
   attemptId: string,
-  reason = string,
+  reason = '',
 ): Promise<{ is_locked: boolean; lock_reason: string }> {
   const { data } = await api.post(`/engine/attempts/${attemptId}/lock/`, { reason });
   return data;
 }
-
 
 export interface AssessmentSummaryDTO {
   id: string;
@@ -189,63 +188,52 @@ export interface AttemptGradeDetailDTO {
 export async function getAttemptGradeDetail(
   attemptId: string,
 ): Promise<AttemptGradeDetailDTO> {
-  const { data } = await api.get<AttemptGradeDetailDTO>(`/engine/attempts/${attemptId}/grade-detail/`);
+  const { data } = await api.get<AttemptGradeDetailDTO>(
+    `/engine/attempts/${attemptId}/grade-detail/`,
+  );
   return data;
 }
 
 export interface AnalyticsDTO {
-  assessment_id: string
+  assessment_id: string;
   summary: {
-    count: number
-    mean: number | null
-    median: number | null
-    min: number | null
-    max: number | null
-  }
-  histogram: { label: string; count: number }[]
+    count: number;
+    mean: number | null;
+    median: number | null;
+    min: number | null;
+    max: number | null;
+  };
+  histogram: { label: string; count: number }[];
   items: {
-    assessment_item_id: string
-    item_id: string
-    order: number
-    interaction_type: string
-    prompt: Record<string, string>
-    max_points: number
-    response_count: number
-    avg_score: number | null
-    pct_correct: number | null
-  }[]
+    assessment_item_id: string;
+    item_id: string;
+    order: number;
+    interaction_type: string;
+    prompt: Record<string, string>;
+    max_points: number;
+    response_count: number;
+    avg_score: number | null;
+    pct_correct: number | null;
+  }[];
   attempts: {
-    attempt_id: string
-    player_id: string
-    pseudonym?: string | null
-    status: string
-    answered_count: number
-    total_items: number
-    total_score: number | null
-    total_max: number
-  }[]
+    attempt_id: string;
+    player_id: string;
+    pseudonym?: string | null;
+    status: string;
+    answered_count: number;
+    total_items: number;
+    total_score: number | null;
+    total_max: number;
+  }[];
 }
 
-export async function getAssessmentAnalytics(assessmentId: string): Promise<AnalyticsDTO> {
-  const { data } = await api.get<AnalyticsDTO>(`/engine/assessments/${assessmentId}/analytics/`)
-  return data
-}
-
-export interface BuilderItemDTO {
-  id: string;
-  stimulus?: { en?: string; es?: string };
-  prompt: { en: string; es: string };
-  supported_modes: string[];
-  options: { id: string; text: { en: string; es: string } }[];
-  correct_response: unknown;
-}
-
-export interface CreateBuilderItemPayload {
-  stimulus?: { en?: string; es?: string };
-  prompt: { en: string; es: string };
-  supported_modes: string[];
-  options: { id: string; text: { en: string; es: string } }[];
-  correct_response: unknown;
+export async function getAssessmentAnalytics(
+  assessmentId: string,
+): Promise<AnalyticsDTO> {
+  const { data } = await api.get<AnalyticsDTO>(
+    `/engine/assessments/${assessmentId}/analytics/`,
+  );
+  return data;
 }
 
 export interface CreateAssessmentPayload {
@@ -253,25 +241,15 @@ export interface CreateAssessmentPayload {
   force_fullscreen: boolean;
   lock_on_exit: boolean;
   time_limit_seconds: number | null;
+  default_calculators?: string[];
   items: {
     item_id: string;
     interaction_type: string;
     scoring_strategy: string;
     max_points: number;
-    calculator_enabled: boolean;
+    calculator_enabled?: boolean;
+    calculators?: string[];
   }[];
-}
-
-export async function listBuilderItems(): Promise<BuilderItemDTO[]> {
-  const { data } = await api.get<BuilderItemDTO[]>('/engine/items/');
-  return data;
-}
-
-export async function createBuilderItem(
-  payload: CreateBuilderItemPayload,
-): Promise<BuilderItemDTO> {
-  const { data } = await api.post<BuilderItemDTO>('/engine/items/', payload);
-  return data;
 }
 
 export async function createAssessment(
@@ -279,18 +257,4 @@ export async function createAssessment(
 ): Promise<{ id: string; title: { en: string; es: string }; item_count: number }> {
   const { data } = await api.post('/engine/assessments/create/', payload);
   return data;
-}
-
-export async function translateText(
-  text: string,
-  source = 'en',
-  target = 'es',
-): Promise<string> {
-  if (!text.trim()) return '';
-  const { data } = await api.post<{ translated: string }>('/engine/translate/', {
-    text,
-    source,
-    target,
-  });
-  return data.translated;
 }

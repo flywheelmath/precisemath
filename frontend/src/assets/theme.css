@@ -1,3 +1,4 @@
+/* src/assets/theme.css */
 :root {
   /* Core palette */
   --pm-bg: #0a0f14;
@@ -28,7 +29,7 @@
   --pm-radius-lg: 8px;
 }
 
-/* --- Layout Shells, Cards --- */
+/* --- Layout Shells, Cards & Flex Helpers --- */
 
 .pm-shell {
   max-width: 74rem;
@@ -52,6 +53,22 @@
   padding: 1.25rem;
   border: 1px solid var(--pm-border);
   border-radius: var(--pm-radius-lg);
+}
+
+.pm-row,
+.pm-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.pm-row-between {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .pm-divider {
@@ -108,9 +125,27 @@
   background: var(--pm-danger-soft);
 }
 
+.pm-btn.link {
+  border: none;
+  background: transparent;
+  padding: 0.25rem 0;
+  color: var(--pm-accent);
+  text-decoration: underline;
+  font-size: 0.9rem;
+}
+
+.pm-btn.link:hover:not(:disabled) {
+  opacity: 0.85;
+}
+
 .pm-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.pm-chip-selected {
+  border-color: var(--pm-accent);
+  color: var(--pm-accent);
 }
 
 /* --- Form Controls --- */
@@ -173,7 +208,7 @@
   cursor: pointer;
 }
 
-/* --- Banners, Status Text --- */
+/* --- Banners, Status Text & Badges --- */
 
 .pm-banner {
   padding: 1rem;
@@ -211,11 +246,70 @@
   color: var(--pm-ok);
 }
 
+.pm-badge {
+  display: inline-block;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--pm-border-subtle);
+  border-radius: var(--pm-radius-sm);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.pm-badge.low {
+  border-color: var(--pm-danger-border);
+  background: var(--pm-danger-soft);
+  color: var(--pm-danger);
+}
+
+.pm-badge.mid {
+  border-color: var(--pm-warning-border);
+  background: var(--pm-warning-soft);
+  color: var(--pm-warning);
+}
+
+.pm-badge.high,
+.pm-badge.std {
+  border-color: var(--pm-accent);
+  background: var(--pm-accent-soft);
+  color: var(--pm-accent);
+}
+
+/* --- Light-mode Tag / Standard Dropdowns --- */
+
+.pm-dropdown {
+  max-height: 200px;
+  overflow-y: auto;
+  border: 1px solid #d1d5db;
+  border-radius: var(--pm-radius);
+  background: #ffffff;
+  color: #1f2937;
+  display: flex;
+  flex-direction: column;
+}
+
+.pm-dropdown-option {
+  display: flex;
+  gap: 0.5rem;
+  text-align: left;
+  background: transparent;
+  color: #1f2937;
+  border: none;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 0.4rem 0.6rem;
+  cursor: pointer;
+}
+
+.pm-dropdown-option:hover {
+  background: #f3f4f6;
+}
+
+/* --- Modals & Tables --- */
+
 .pm-modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgba(5, 10, 16, 0.72);
+  background: rgba(5, 10, 16, 0.78);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -248,62 +342,7 @@
   vertical-align: top;
 }
 
-.pm-badge {
-  display: inline-block;
-  padding: 0.15rem 0.45rem;
-  border-radius: 4px;
-  font-size: 0.82rem;
-  font-weight: 600;
-}
-
-.pm-badge.low {
-  background: rgba(255, 82, 82, 0.18);
-  color: #ff8a80;
-}
-
-.pm-badge.mid {
-  background: rgba(255, 183, 77, 0.18);
-  color: #ffb74d;
-}
-
-.pm-badge.high {
-  background: rgba(0, 229, 255, 0.16);
-  color: var(--pm-accent);
-}
-
-.pm-btn.danger {
-  border-color: #ff5252;
-  color: #ff8a80;
-}
-
-.pm-btn.danger:hover:not(:disabled) {
-  background: rgba(255, 82, 82, 0.16);
-}
-
-.pm-btn.link {
-  border: none;
-  background: transparent;
-  padding: 0.25rem 0;
-  color: var(--pm-accent);
-  text-decoration: underline;
-  font-size: 0.9rem;
-}
-
-.pm-btn.link:hover:not(:disabled) {
-  opacity: 0.85;
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
+/* --- Player Choice Options --- */
 
 .pm-choice-list {
   border: none;
@@ -325,11 +364,7 @@
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.pm-choice-option:hover:not(.disabled) {
-  border-color: var(--pm-accent);
-  background: var(--pm-accent-soft);
-}
-
+.pm-choice-option:hover:not(.disabled),
 .pm-choice-option.selected {
   border-color: var(--pm-accent);
   background: var(--pm-accent-soft);
@@ -344,4 +379,16 @@
   flex: 1;
   cursor: inherit;
   line-height: 1.4;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }

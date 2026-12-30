@@ -24,7 +24,7 @@ SAMPLE_ITEMS = [
             {"id": "c", "label": {"en": "x = 18", "es": "x = 18"}},
             {"id": "d", "label": {"en": "x = 3", "es": "x = 3"}},
         ],
-        "supported_modes": ["mc"],
+        "supported_interaction_types": ["mc"],
         "correct_response": {"type": "mc", "choice_id": "b"},
     },
     {
@@ -43,7 +43,7 @@ SAMPLE_ITEMS = [
             {"id": "c", "label": {"en": "x = 6", "es": "x = 6"}},
             {"id": "d", "label": {"en": "x = 10", "es": "x = 10"}},
         ],
-        "supported_modes": ["sata"],
+        "supported_interaction_types": ["sata"],
         "correct_response": {"type": "sata", "choice_ids": ["c", "d"]},
     },
     {
@@ -57,7 +57,7 @@ SAMPLE_ITEMS = [
             "es": "¿Cuál es la pendiente de la recta que pasa por (2, 3) y (6, 11)?",
         },
         "options": [],
-        "supported_modes": ["numerical"],
+        "supported_interaction_types": ["numerical"],
         "correct_response": {"value": 2, "tolerance": 0.001},
     },
     {
@@ -71,7 +71,7 @@ SAMPLE_ITEMS = [
             "es": "Explica por qué la ecuación y = 2x + 5 representa una función lineal.",
         },
         "options": [],
-        "supported_modes": ["constructed_response"],
+        "supported_interaction_types": ["constructed_response"],
         "correct_response": {},
     },
 ]
@@ -104,7 +104,7 @@ class Command(BaseCommand):
                     "stimulus": spec["stimulus"],
                     "prompt": spec["prompt"],
                     "options": spec["options"],
-                    "supported_modes": spec["supported_modes"],
+                    "supported_interaction_types": spec["supported_interaction_types"],
                     "correct_response": spec["correct_response"],
                 },
             )

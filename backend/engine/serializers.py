@@ -1,5 +1,59 @@
 from rest_framework import serializers
-from .models import AssessmentItem
+from standards.models import Standard
+from .models import AssessmentItem, Item, Skill, Topic
+
+
+class SkillSerializer(serializers.ModelSerializer):
+    topic_name = serializers.CharField(source="topic.name", read_only=True)
+
+    class Meta:
+        model = Skill
+        fields = ["id", "topic", "topic_name", "name"]
+
+
+class TopicSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Topic
+        fields = ["id", "name"]
+
+
+class TopicTreeSerializer(serializers.ModelSerializer):
+    skills = SkillSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Topic
+        fields = ["id", "name", "skills"]
+
+
+class ItemSerializer(serializers.ModelSerializer):
+    standards = serializers.SlugRelatedField(
+        many=True,
+        slug_field="code",
+        queryset=Standard.objects.all(),
+        required=False,
+    )
+    skills = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=Skill.objects.select_related("topic"),
+        required=False,
+    )
+    skill_details = SkillSerializer(source="skills", many=True, read_only=True)
+
+    class Meta:
+        model = Item
+        fields = [
+            "id",
+            "stimulus",
+            "prompt",
+            "options",
+            "supported_interaction_types",
+            "correct_response",
+            "standards",
+            "skills",
+            "skill_details",
+            "created_at",
+        ]
+        read_only_fields = ["id", "created_at", "skill_details"]
 
 
 class StudentAssessmentItemSerializer(serializers.ModelSerializer):

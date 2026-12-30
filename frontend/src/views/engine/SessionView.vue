@@ -251,7 +251,7 @@ async function loadSession(): Promise<void> {
       type: 'SESSION_LOADED',
       attemptId: data.attempt_id,
       items: data.items,
-      initialResponses: data.responses ?? data.initial_responses,
+      initialResponses: data.initial_responses,
       isLocked: data.is_locked,
       lockReason: data.lock_reason,
       submittedAt: data.submitted_at,
@@ -385,10 +385,10 @@ onBeforeUnmount(() => {
       v-else-if="examPolicy.forceFullscreen && !isFullscreen && state.status === 'active'"
       class="state-wrap"
     >
-      <section class="pm-banner">
-        <p>This assessment requires full-screen mode.</p>
+      <section class="pm-shell narrow" style="align-items: center;">
+        This assessment requires full-screen mode.
         <button type="button" class="pm-btn primary" @click="requestFullscreen">
-          Enter Full Screen &amp; Begin
+          Enter Full Screen and Begin
         </button>
       </section>
     </div>

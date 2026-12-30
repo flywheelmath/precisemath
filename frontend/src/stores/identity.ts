@@ -6,6 +6,7 @@ export interface PlayerProfile {
   id: string;
   pseudonym: string;
   is_guest: boolean;
+  is_staff?: boolean;
 };
 
 export const useIdentityStore = defineStore('identity', () => {

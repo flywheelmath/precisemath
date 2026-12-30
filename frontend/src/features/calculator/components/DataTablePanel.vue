@@ -22,11 +22,11 @@ const menuOpen = ref(false)
 const xInputRefs = ref<(HTMLInputElement | null)[]>([])
 
 const MODELS: { value: RegressionModel; label: string }[] = [
-  { value: 'linear', label: 'Linear' },
-  { value: 'quadratic', label: 'Quadratic' },
-  { value: 'cubic', label: 'Cubic' },
-  { value: 'quartic', label: 'Quartic' },
-  { value: 'exponential', label: 'Exponential' },
+  { value: 'linear', label: 'Linear regression' },
+  { value: 'quadratic', label: 'Quadratic regression' },
+  { value: 'cubic', label: 'Cubic regression' },
+  { value: 'quartic', label: 'Quartic regression' },
+  { value: 'exponential', label: 'Exponential regression' },
 ]
 
 function setXRef(el: unknown, idx: number): void {

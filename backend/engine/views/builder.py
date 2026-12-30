@@ -9,61 +9,6 @@ from ..services.translation import translate_preserving_math
 from ..utils.constants import CALCULATOR_TYPES
 
 
-@api_view(["GET", "POST"])
-@permission_classes([IsAdminUser])
-def items_builder_view(request):
-    """List reusable items for the builder or create a new bilingual item."""
-    if request.method == "GET":
-        items = Item.objects.all().order_by("-created_at")
-        payload = [
-            {
-                "id": str(i.id),
-                "stimulus": i.stimulus or {},
-                "prompt": i.prompt,
-                "supported_modes": i.supported_modes or [],
-                "options": i.options or [],
-                "correct_response": i.correct_response,
-            }
-            for i in items
-        ]
-        return Response(payload, status=status.HTTP_200_OK)
-
-    prompt = request.data.get("prompt")
-    if not isinstance(prompt, dict) or not str(prompt.get("en", "")).strip():
-        return Response(
-            {"detail": "prompt.en is required."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    raw_stimulus = request.data.get("stimulus")
-    stimulus = (
-        {k: str(v).strip() for k, v in raw_stimulus.items() if str(v).strip()}
-        if isinstance(raw_stimulus, dict)
-        else {}
-    )
-
-    item = Item.objects.create(
-        stimulus=stimulus,
-        prompt={
-            "en": str(prompt.get("en", "")).strip(),
-            "es": str(prompt.get("es", "")).strip(),
-        },
-        supported_modes=request.data.get("supported_modes") or [],
-        options=request.data.get("options") or [],
-        correct_response=request.data.get("correct_response") or {},
-    )
-    return Response(
-        {
-            "id": str(item.id),
-            "stimulus": item.stimulus or {},
-            "prompt": item.prompt,
-            "supported_modes": item.supported_modes or [],
-            "options": item.options or [],
-            "correct_response": item.correct_response,
-        },
-        status=status.HTTP_201_CREATED,
-    )
-
 def _clean_calculators(raw) -> list[str]:
     if not isinstance(raw, list):
         return []

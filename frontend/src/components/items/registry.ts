@@ -5,13 +5,13 @@ import SelectAllRenderer from './SelectAllRenderer.vue';
 import NumericalInputRenderer from './NumericalInputRenderer.vue';
 import ConstructedResponseEditor from './ConstructedResponseEditor.vue';
 
-export const ITEM_RENDERER_REGISTRY: Partial<Record<InteractionType, Component>> = {
-  multiple_choice: MultipleChoiceRenderer,
-  select_all: SelectAllRenderer,
+export const ITEM_RENDERERS: Partial<Record<InteractionType, Component>> = {
+  mc: MultipleChoiceRenderer,
+  sata: SelectAllRenderer,
   numerical: NumericalInputRenderer,
   constructed_response: ConstructedResponseEditor,
 }
 
-export function getItemRenderer(type: InteractionType): Component | null {
-  return ITEM_RENDERER_REGISTRY[type] ?? null;
+export function getItemRenderer(interactionType: string): Component | null {
+  return ITEM_RENDERERS[interactionType as InteractionType] ?? null;
 }

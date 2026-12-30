@@ -23,6 +23,13 @@ const router = createRouter({
       meta: { title: 'Assessments — PreciseMath' },
     },
     {
+      path: '/teacher/items',
+      name: 'items',
+      component: () => import('@/views/teacher/ItemBankView.vue'),
+      meta: { title: 'Item Bank — PreciseMath' },
+    },
+
+    {
       path: '/assessments/:assessmentId',
       name: 'assessment-session',
       component: () => import('@/views/engine/SessionView.vue'),
@@ -33,12 +40,6 @@ const router = createRouter({
       name: 'assessment-builder',
       component: () => import('@/views/teacher/AssessmentBuilderView.vue'),
       meta: { title: 'Assessment Builder — PreciseMath' },
-    },
-    {
-      path: '/teacher/items/new',
-      name: 'item-builder',
-      component: () => import('@/views/teacher/ItemBuilderView.vue'),
-      meta: { title: 'Item Builder — PreciseMath' },
     },
     {
       path: '/teacher/assessments/:assessmentId/proctor',

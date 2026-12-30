@@ -7,9 +7,12 @@ export type InteractionType =
   | 'numerical'
   | 'constructed_response';
 
+export type CalculatorType = 'four_function' | 'scientific' | 'graphing';
+
 export interface ItemChoice {
   id: string;
-  label: LocalizedText | string;
+  label?: LocalizedText | string;
+  text?: LocalizedText | string;
 }
 
 export interface AssessmentItemDTO {
@@ -17,8 +20,8 @@ export interface AssessmentItemDTO {
   assessment_item_id: string;
   order: number;
   interaction_type: InteractionType;
-  calculator_active?: boolean;
-  stimulus: LocalizedText | Record<string, unknwon> | string;
+  calculators?: CalculatorType[];
+  stimulus: LocalizedText | Record<string, unknown> | string;
   prompt: LocalizedText | string;
   options: ItemChoice[];
   max_points: number;

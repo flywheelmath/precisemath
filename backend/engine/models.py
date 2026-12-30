@@ -22,13 +22,39 @@ class Player(models.Model):
         return f"{self.pseudonym} ({'guest' if self.is_guest else 'user'})"
 
 
+class Topic(models.Model):
+    name = models.CharField(max_length=64, unique=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Skill(models.Model):
+    topic = models.ForeignKey(
+        Topic, on_delete=models.PROTECT, related_name="skills"
+    )
+    name = models.CharField(max_length=64)
+
+    class Meta:
+        ordering = ["topic", "name"]
+        unique_together = (("topic", "name"),)
+
+    def __str__(self):
+        return f"{self.topic.name}: {self.name}"
+
+
 class Item(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     stimulus = models.JSONField(default=dict, blank=True)
     prompt = models.JSONField(default=dict)
     options = models.JSONField(default=list, blank=True)
-    supported_modes = models.JSONField(default=list)
+    supported_interaction_types = models.JSONField(default=list)
     correct_response = models.JSONField(default=dict)
+    standards = models.ManyToManyField("standards.Standard", blank=True, related_name="items")
+    skills = models.ManyToManyField(Skill, blank=True, related_name="items")
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -100,3 +126,6 @@ class ItemResponse(models.Model):
 
     class Meta:
         unique_together = ("attempt", "assessment_item")
+
+
+

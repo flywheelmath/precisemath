@@ -5,7 +5,7 @@ import { getItemRenderer } from '@/components/items/registry'
 import { localizeContent } from '@/utils/localizeContent'
 import type { SupportedLocale } from '@/i18n'
 import type { PlayerResponsePayload } from '@/domain/items'
-import type { PreviewableItem } from './ItemPreviewModal.vue'
+import type { PreviewableItem } from '@/components/items/ItemPreviewModal.vue'
 
 const props = defineProps<{
   open: boolean
