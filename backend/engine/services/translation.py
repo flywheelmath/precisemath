@@ -44,7 +44,8 @@ def translate_preserving_math(text: str, source: str = "en", target: str = "es")
             err = proc.stderr.strip() or proc.stdout.strip() or f"exit code {proc.returncode}"
             raise RuntimeError(err)
 
-        translated = json.loads(proc.stdout)["translated"] or core
+        raw_line = proc.stdout.strip().splitlines()[-1]
+        translated = json.loads(raw_line)["translated"] or core
         out.append(f"{leading}{translated}{trailing}")
 
     return "".join(out)
