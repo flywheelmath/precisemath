@@ -31,6 +31,7 @@ def player_view(request):
         return Response({"detail": "Player not found."}, status=status.HTTP_404_NOT_FOUND)
 
     user = request.user if request.user.is_authenticated else player.user
+    is_superuser = bool(user and user.is_superuser)
     is_staff = bool(user and (user.is_staff or user.is_superuser))
 
     return Response(
@@ -39,6 +40,7 @@ def player_view(request):
             "pseudonym": player.pseudonym,
             "is_guest": player.is_guest,
             "is_staff": is_staff,
+            "is_superuser": is_superuser,
         },
         status=status.HTTP_200_OK,
     )

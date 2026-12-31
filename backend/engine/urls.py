@@ -35,4 +35,6 @@ urlpatterns = [
     path("sections/<uuid:section_id>/", views.section_detail_view, name="section-detail"),
     path("assignments/", views.assignments_view, name="assignments-list"),
     path("assignments/<uuid:assignment_id>/", views.assignment_detail_view, name="assignment-detail"),
+    path("my-assignments/", views.my_assignments_view, name="my-assignments-list"),
+
 ]

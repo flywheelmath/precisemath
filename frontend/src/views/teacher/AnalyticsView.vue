@@ -4,12 +4,14 @@ import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
   getAssessmentAnalytics,
+  listAssessments,
   type AnalyticsDTO,
+  type AssessmentSummaryDTO,
 } from '@/services/engineApi'
 import { useCrosswalkStore } from '@/stores/crosswalk'
 import { localizeContent } from '@/utils/localizeContent'
 import type { SupportedLocale } from '@/i18n'
-import TeacherAssessmentNav from '@/components/teacher/TeacherAssessmentNav.vue';
+import TeacherAssessmentNav from '@/components/teacher/TeacherAssessmentNav.vue'
 
 const route = useRoute()
 const crosswalk = useCrosswalkStore()
@@ -19,8 +21,14 @@ const { locale } = useI18n()
 const currentLocale = computed<SupportedLocale>(() => (locale.value === 'es' ? 'es' : 'en'))
 
 const analytics = ref<AnalyticsDTO | null>(null)
+const assessmentMeta = ref<AssessmentSummaryDTO | null>(null)
 const isLoading = ref(true)
 const errorMessage = ref<string | null>(null)
+
+const assessmentTitle = computed(() => {
+  if (!assessmentMeta.value) return 'Analytics'
+  return localizeContent(assessmentMeta.value.title, currentLocale.value)
+})
 
 const histogramBars = computed(() => {
   const buckets = analytics.value?.histogram ?? []
@@ -100,7 +108,13 @@ async function loadData(): Promise<void> {
   isLoading.value = true
   errorMessage.value = null
   try {
-    analytics.value = await getAssessmentAnalytics(assessmentId.value)
+    const [data, allAssessments] = await Promise.all([
+      getAssessmentAnalytics(assessmentId.value),
+      listAssessments().catch(() => [] as AssessmentSummaryDTO[]),
+    ])
+    analytics.value = data
+    assessmentMeta.value =
+      allAssessments.find((a) => a.id === assessmentId.value) ?? null
   } catch (err: any) {
     errorMessage.value = err?.response?.data?.detail ?? 'Could not load analytics.'
   } finally {
@@ -115,14 +129,31 @@ onMounted(() => {
 
 <template>
   <main class="pm-shell">
-    <TeacherAssessmentNav :assessment-id="assessmentId"/>
     <header class="view-header">
-      <h1>Analytics</h1>
+      <div class="title-block">
+        <h1>{{ assessmentTitle }}</h1>
+        <p v-if="assessmentMeta" class="pm-muted meta-row">
+          <span>{{ assessmentMeta.item_count }} items</span>
+          <span v-if="assessmentMeta.time_limit_seconds">
+            &middot; {{ Math.ceil(assessmentMeta.time_limit_seconds / 60) }} min
+          </span>
+          <span class="pm-badge">
+            {{ assessmentMeta.is_public ? 'Public' : 'Private' }}
+          </span>
+          <span
+            v-if="assessmentMeta.force_fullscreen || assessmentMeta.lock_on_exit"
+            class="pm-badge mid"
+          >
+            Proctored
+          </span>
+        </p>
+      </div>
+
       <div class="header-actions">
-        <button type="button" class="pm-btn" @click="loadData">Refresh</button>
+        <button type="button" class="pm-btn small" @click="loadData">Refresh</button>
         <button
           type="button"
-          class="pm-btn primary"
+          class="pm-btn primary small"
           :disabled="!analytics || analytics.attempts.length === 0"
           @click="exportCsv"
         >
@@ -130,6 +161,8 @@ onMounted(() => {
         </button>
       </div>
     </header>
+
+    <TeacherAssessmentNav :assessment-id="assessmentId" />
 
     <div v-if="isLoading" class="pm-banner">Loading analytics...</div>
     <div v-else-if="errorMessage" class="pm-banner error">{{ errorMessage }}</div>
@@ -219,15 +252,43 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.breadcrumb-row {
+  margin-bottom: 0.4rem;
+}
+
+.back-link {
+  font-size: 0.85rem;
+  text-decoration: none;
+  color: inherit;
+  opacity: 0.75;
+}
+
+.back-link:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+
 .view-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
 }
 
-.view-header h1 {
-  margin: 0;
+.title-block h1 {
+  margin: 0 0 0.25rem;
   font-size: 1.5rem;
+}
+
+.meta-row {
+  margin: 0;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
 }
 
 .header-actions {

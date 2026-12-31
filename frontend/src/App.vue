@@ -1,15 +1,11 @@
 <script setup lang="ts">
 import { RouterView } from 'vue-router';
-import { useIdentityStore } from '@/stores/identity';
-
-const identityStore = useIdentityStore();
+import AppHeader from '@/components/AppHeader.vue';
 </script>
 
 <template>
-  <div v-if="!identityStore.isInitialized" class="boot-screen">
-    <p>Loading...</p>
-  </div>
-  <RouterView v-else />
+  <AppHeader />
+  <RouterView />
 </template>
 
 <style scoped>

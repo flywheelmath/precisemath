@@ -23,16 +23,16 @@ const router = createRouter({
       meta: { title: 'Assessments — PreciseMath' },
     },
     {
-      path: '/assessments/public',
-      name: 'assessments-public',
-      component: () => import('@/views/PublicAssessmentsView.vue'),
-      meta: { requiresAuth: false },
-    },
-    {
       path: '/assessments/:assessmentId',
       name: 'assessment-session',
       component: () => import('@/views/engine/SessionView.vue'),
-      meta: { title: 'Assessment — PreciseMath' },
+      meta: { title: 'Assessment — PreciseMath', hideNav: true },
+    },
+    {
+      path: '/assignments',
+      name: 'student-assignments',
+      component: () => import('@/views/student/StudentAssignmentsView.vue'),
+      meta: { requiresAuth: true, title: 'My Assignments — PreciseMath' },
     },
     {
       path: '/teacher/assignments',
@@ -100,7 +100,7 @@ const router = createRouter({
       path: '/teacher/items',
       name: 'items',
       component: () => import('@/views/teacher/ItemBankView.vue'),
-      meta: { requiresAuth: true, title: 'Item Bank — PreciseMath' },
+      meta: { requiresAuth: true, requiresStaff: true, title: 'Item Bank — PreciseMath' },
     },
     {
       path: '/teacher/assessments/:assessmentId/edit',
@@ -122,21 +122,15 @@ const router = createRouter({
     },
     {
       path: '/teacher/assessments/:assessmentId/grade',
-      name: 'assessment-speed-grader',
-      component: () => import('@/views/teacher/SpeedGraderView.vue'),
-      meta: { requiresAuth: true, title: 'Speed Grader — PreciseMath' },
-    },
-    {
-      path: '/teacher/assessments/:assessmentId/attempts',
-      name: 'student-grader-entry',
-      component: () => import('@/views/teacher/StudentGraderRedirect.vue'),
-      meta: { requiresAuth: true, title: 'Student Grader — PreciseMath' },
+      name: 'assessment-item-grader',
+      component: () => import('@/views/teacher/GraderView.vue'),
+      meta: { requiresAuth: true, requiresStaff: true, title: 'Grader — PreciseMath' },
     },
     {
       path: '/teacher/assessments/:assessmentId/attempts/:attemptId/grade',
-      name: 'student-grader',
-      component: () => import('@/views/teacher/StudentGraderView.vue'),
-      meta: { requiresAuth: true, title: 'Student Grader — PreciseMath' },
+      name: 'assessment-attempt-grader',
+      component: () => import('@/views/teacher/GraderView.vue'),
+      meta: { requiresAuth: true, requiresStaff: true, title: 'Grader — PreciseMath' },
     },
     {
       path: '/teacher/assessments/:assessmentId/analytics',
@@ -158,12 +152,12 @@ router.beforeEach(async (to) => {
     return { name: 'signin', query: { redirect: to.fullPath } };
   }
 
-  if (to.name === 'signin' && identityStore.isAuthenticated) {
+  if (to.meta.requiresStaff && !identityStore.player?.is_staff) {
     return { name: 'home' };
   }
 
-  if (to.name === 'assessments' && !identityStore.isAuthenticated) {
-    return { name: 'assessments-public' };
+  if (to.name === 'signin' && identityStore.isAuthenticated) {
+    return { name: 'home' };
   }
 
   return true;

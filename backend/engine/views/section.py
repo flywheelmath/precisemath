@@ -5,10 +5,10 @@ from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAdminUser
+from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
-from ..models import Assessment, Assignment, Enrollment, Player, Section
+from ..models import Assessment, Assignment, Attempt, Enrollment, Player, Section
 
 User = get_user_model()
 
@@ -292,3 +292,51 @@ def assignment_detail_view(request, assignment_id):
     assignment = get_object_or_404(Assignment, id=assignment_id)
     assignment.delete()
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def my_assignments_view(request):
+    player = getattr(request.user, "player", None)
+    if not player:
+        return Response([])
+
+    active_section_ids = Enrollment.objects.filter(
+        player=player, is_active=True
+    ).values_list("section_id", flat=True)
+
+    qs = (
+        Assignment.objects.filter(is_open=True)
+        .filter(
+            Q(assigned_players=player)
+            | Q(section_id__in=active_section_ids, assigned_players__isnull=True)
+        )
+        .select_related("assessment", "section")
+        .distinct()
+        .order_by("due_at", "opens_at")
+    )
+
+    submitted_assessment_ids = set(
+        Attempt.objects.filter(
+            player=player,
+            assessment_id__in=[a.assessment_id for a in qs],
+        )
+        .exclude(submitted_at__isnull=True)
+        .values_list("assessment_id", flat=True)
+    )
+
+    return Response(
+        [
+            {
+                "id": str(a.id),
+                "assessment_id": str(a.assessment_id),
+                "assessment_title": a.assessment.title,
+                "section_name": a.section.name if a.section else None,
+                "opens_at": a.opens_at,
+                "due_at": a.due_at,
+                "is_open": a.is_open,
+                "is_submitted": a.assessment_id in submitted_assessment_ids,
+            }
+            for a in qs
+        ]
+    )

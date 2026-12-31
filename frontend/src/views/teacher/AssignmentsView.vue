@@ -94,10 +94,10 @@ async function fetchAll(): Promise<void> {
     sections.value = sList;
     assignments.value = asnList;
 
-    if (!form.assessment_id && aList.length > 0) {
+    if (!form.assessment_id && aList[0]) {
       form.assessment_id = aList[0].id;
     }
-    if (!form.section_id && sList.length > 0) {
+    if (!form.section_id && sList[0]) {
       form.section_id = sList[0].id;
     }
   } catch (err: any) {

@@ -47,6 +47,17 @@ async function handleSubmit() {
       </div>
 
       <form class="credentials-form" @submit.prevent="handleSubmit">
+        <input
+          type="text"
+          name="username"
+          :value="identityStore.player?.pseudonym ?? ''"
+          autocomplete="username"
+          readonly
+          tabindex="-1"
+          aria-hidden="true"
+          class="sr-only"
+        />
+
         <div class="pm-field">
           <label for="current-password">Current Password</label>
           <input
@@ -106,5 +117,17 @@ async function handleSubmit() {
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 </style>

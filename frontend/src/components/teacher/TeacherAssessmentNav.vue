@@ -15,10 +15,9 @@ const tabs = computed(() => [
     active: route.name === 'assessment-proctor',
   },
   {
-    label: 'Speed Grader',
-    to: { name: 'assessment-speed-grader', params: { assessmentId: props.assessmentId } },
-    active:
-      route.name === 'assessment-speed-grader' || route.name === 'student-grader',
+    label: 'Grade',
+    to: { name: 'assessment-item-grader', params: { assessmentId: props.assessmentId } },
+    active: route.name === 'assessment-item-grader',
   },
   {
     label: 'Analytics',
@@ -35,10 +34,6 @@ const tabs = computed(() => [
 
 <template>
   <nav class="teacher-assessment-nav" aria-label="Assessment teacher navigation">
-    <RouterLink :to="{ name: 'assessments' }" class="pm-btn small">
-      ← Assessments
-    </RouterLink>
-
     <div class="tab-group">
       <RouterLink
         v-for="tab in tabs"

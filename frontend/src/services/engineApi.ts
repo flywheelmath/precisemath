@@ -93,6 +93,7 @@ export interface AssessmentSummaryDTO {
   time_limit_seconds: number | null;
   item_count: number;
   is_public?: boolean;
+  is_assigned?: boolean;
 }
 
 export async function listAssessments(): Promise<AssessmentSummaryDTO[]> {

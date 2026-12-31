@@ -20,6 +20,7 @@ from .section import (
     section_detail_view,
     assignments_view,
     assignment_detail_view,
+    my_assignments_view,
 )
 from .student import (
     lock_attempt_view,
@@ -56,4 +57,5 @@ __all__ = [
     "section_detail_view",
     "assignments_view",
     "assignment_detail_view",
+    "my_assignments_view",
 ]

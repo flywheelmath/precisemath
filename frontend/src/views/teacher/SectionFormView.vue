@@ -257,7 +257,9 @@ onMounted(async () => {
         };
 
         backendStudentCount.value = existing.students?.length ?? 0;
-        const localRows = crosswalkStore.getRowsForSection(sectionId.value);
+        const localRows = sectionId.value !== null
+          ? crosswalkStore.getRowsForSection(sectionId.value as string)
+          : [];
         missingLocalCrosswalk.value =
           backendStudentCount.value > 0 && localRows.length === 0;
       });

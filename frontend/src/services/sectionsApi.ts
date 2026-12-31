@@ -117,3 +117,19 @@ export const assignmentsApi = {
     await api.delete(`/engine/assignments/${assignmentId}/`);
   },
 };
+
+export interface StudentAssignmentDTO {
+  id: string;
+  assessment_id: string;
+  assessment_title: string | { en?: string; es?: string };
+  section_name: string | null;
+  opens_at: string | null;
+  due_at: string | null;
+  is_open: boolean;
+  is_submitted: boolean;
+}
+
+export async function listMyAssignments(): Promise<StudentAssignmentDTO[]> {
+  const { data } = await api.get<StudentAssignmentDTO[]>('/engine/my-assignments/');
+  return data;
+}
