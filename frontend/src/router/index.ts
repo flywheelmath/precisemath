@@ -23,6 +23,12 @@ const router = createRouter({
       meta: { title: 'Assessments — PreciseMath' },
     },
     {
+      path: '/assessments/public',
+      name: 'assessments-public',
+      component: () => import('@/views/PublicAssessmentsView.vue'),
+      meta: { requiresAuth: false },
+    },
+    {
       path: '/assessments/:assessmentId',
       name: 'assessment-session',
       component: () => import('@/views/engine/SessionView.vue'),
@@ -60,6 +66,19 @@ const router = createRouter({
       meta: { requiresAuth: true, title: 'Delete Account — PreciseMath' },
     },
 
+
+    {
+      path: '/teacher/sections',
+      name: 'sections',
+      component: () => import('@/views/teacher/SectionsView.vue'),
+      meta: { requiresAuth: true, title: 'Sections — PreciseMath' },
+    },
+    {
+      path: '/teacher/roster',
+      name: 'roster-hasher',
+      component: () => import('@/views/teacher/RosterHasherView.vue'),
+      meta: { requiresAuth: true, title: 'Roster Hasher — PreciseMath' },
+    },
     {
       path: '/teacher/items',
       name: 'items',
@@ -124,6 +143,10 @@ router.beforeEach(async (to) => {
 
   if (to.name === 'signin' && identityStore.isAuthenticated) {
     return { name: 'home' };
+  }
+
+  if (to.name === 'assessments' && !identityStore.isAuthenticated) {
+    return { name: 'assessments-public' };
   }
 
   return true;

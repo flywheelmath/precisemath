@@ -6,12 +6,14 @@ import {
   getAssessmentAnalytics,
   type AnalyticsDTO,
 } from '@/services/engineApi'
-import { loadLocalCrosswalk, resolveStudentName } from '@/utils/rosterCrosswalk'
+import { useCrosswalkStore } from '@/stores/crosswalk'
 import { localizeContent } from '@/utils/localizeContent'
 import type { SupportedLocale } from '@/i18n'
 import TeacherAssessmentNav from '@/components/teacher/TeacherAssessmentNav.vue';
 
 const route = useRoute()
+const crosswalk = useCrosswalkStore()
+
 const assessmentId = computed(() => String(route.params.assessmentId))
 const { locale } = useI18n()
 const currentLocale = computed<SupportedLocale>(() => (locale.value === 'es' ? 'es' : 'en'))
@@ -57,7 +59,6 @@ function exportCsv(): void {
   const rowsData = analytics.value?.attempts ?? []
   if (rowsData.length === 0) return
 
-  const crosswalk = loadLocalCrosswalk()
   const headers = [
     'Student',
     'Player UUID',
@@ -72,7 +73,7 @@ function exportCsv(): void {
     const hasScore = a.total_score !== null && a.total_max > 0
     const pct = hasScore ? ((a.total_score! / a.total_max) * 100).toFixed(1) : ''
     return [
-      resolveStudentName(a.player_id, a.pseudonym, crosswalk),
+      crosswalk.resolveName(a.player_id, a.pseudonym ?? undefined),
       a.player_id,
       a.status,
       a.answered_count,

@@ -58,6 +58,7 @@ def create_assessment_view(request):
         title=title_dict,
         force_fullscreen=bool(request.data.get("force_fullscreen", True)),
         lock_on_exit=bool(request.data.get("lock_on_exit", True)),
+        is_public=bool(request.data.get("is_public", False)),
         time_limit_seconds=time_limit_seconds,
     )
 
@@ -102,6 +103,7 @@ def assessment_detail_view(request, assessment_id):
                 "title": assessment.title,
                 "force_fullscreen": assessment.force_fullscreen,
                 "lock_on_exit": assessment.lock_on_exit,
+                "is_public": assessment.is_public,
                 "time_limit_seconds": assessment.time_limit_seconds,
                 "default_calculators": assessment.default_calculators,
                 "item_count": rows.count(),
@@ -145,6 +147,8 @@ def assessment_detail_view(request, assessment_id):
         assessment.lock_on_exit = bool(request.data["lock_on_exit"])
     if "default_calculators" in request.data:
         assessment.default_calculators = _clean_calculators(request.data["default_calculators"])
+    if "is_public" in request.data:
+        assessment.is_public = bool(request.data["is_public"])
 
     if "time_limit_seconds" in request.data:
         raw_time_limit = request.data.get("time_limit_seconds")
@@ -188,6 +192,7 @@ def assessment_detail_view(request, assessment_id):
             "title": assessment.title,
             "force_fullscreen": assessment.force_fullscreen,
             "lock_on_exit": assessment.lock_on_exit,
+            "is_public": assessment.is_public,
             "time_limit_seconds": assessment.time_limit_seconds,
             "default_calculators": assessment.default_calculators,
             "item_count": assessment.assessment_items.count(),

@@ -6,7 +6,7 @@ from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
 
 from .models import User, hash_identifier
@@ -141,3 +141,15 @@ def delete_account_view(request):
         user.delete()
 
     return Response({"detail": "Account deleted and history anonymized."}, status=status.HTTP_200_OK)
+
+
+@api_view(["GET"])
+@permission_classes([IsAdminUser])
+def anonymization_salt_view(request):
+    salt = os.environ.get("SHARED_ANONYMIZATION_SALT", "")
+    if not salt:
+        return Response(
+            {"detail": "SHARED_ANONYMIZATION_SALT is not configured."},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+    return Response({"salt": salt}, status=status.HTTP_200_OK)

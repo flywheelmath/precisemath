@@ -1,4 +1,5 @@
 from .analytics import assessment_analytics
+from .assessments import list_assessments_view, list_public_assessments_view
 from .builder import create_assessment_view, assessment_detail_view, translate_text_view
 from .item import (
     topic_tree_view,
@@ -13,8 +14,14 @@ from .grading import (
     list_manual_grades_view,
 )
 from .proctor import list_assessment_attempts_view, unlock_attempt_view
+from .section import (
+    sync_sections_view,
+    sections_list_view,
+    section_detail_view,
+    assignments_view,
+    assignment_detail_view,
+)
 from .student import (
-    list_assessments_view,
     lock_attempt_view,
     player_view,
     start_attempt_view,
@@ -25,6 +32,7 @@ from .student import (
 __all__ = [
     "player_view",
     "list_assessments_view",
+    "list_public_assessments_view",
     "start_attempt_view",
     "submit_response_view",
     "lock_attempt_view",
@@ -43,4 +51,9 @@ __all__ = [
     "skills_view",
     "items_view",
     "item_detail_view",
+    "sync_sections_view",
+    "sections_list_view",
+    "section_detail_view",
+    "assignments_view",
+    "assignment_detail_view",
 ]

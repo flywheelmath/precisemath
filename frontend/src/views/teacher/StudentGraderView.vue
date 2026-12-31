@@ -12,12 +12,14 @@ import {
 } from '@/services/engineApi'
 import { localizeContent } from '@/utils/localizeContent'
 import type { SupportedLocale } from '@/i18n'
-import { resolveStudentName } from '@/utils/rosterCrosswalk'
+import { useCrosswalkStore } from '@/stores/crosswalk'
 import TeacherAssessmentNav from '@/components/teacher/TeacherAssessmentNav.vue';
 
 const route = useRoute()
 const router = useRouter()
 const { locale } = useI18n()
+const crosswalk = useCrosswalkStore()
+
 const currentLocale = computed<SupportedLocale>(() => (locale.value === 'es' ? 'es' : 'en'))
 
 const assessmentId = computed(() => String(route.params.assessmentId))
@@ -25,7 +27,7 @@ const attemptId = computed(() => String(route.params.attemptId))
 
 const studentLabel = computed(() => {
   if (!detail.value) return ''
-  return resolveStudentName(detail.value.player_id, detail.value.pseudonym)
+  return crosswalk.resolveName(detail.value.player_id, detail.value.pseudonym)
 })
 
 const allAttempts = ref<ProctorAttemptDTO[]>([])
@@ -36,14 +38,6 @@ const savingId = ref<string | null>(null)
 const isLoading = ref(true)
 const errorMessage = ref<string | null>(null)
 
-function loadLocalCrosswalk(): Record<string, string> {
-  try {
-    const raw = localStorage.getItem('precisemath_roster_crosswalk')
-    return raw ? JSON.parse(raw) : {}
-  } catch {
-    return {}
-  }
-}
 
 const currentAttemptIdx = computed(() =>
   allAttempts.value.findIndex((a) => a.attempt_id === attemptId.value),

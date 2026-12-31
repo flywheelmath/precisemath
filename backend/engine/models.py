@@ -70,6 +70,7 @@ class Assessment(models.Model):
     lock_on_exit = models.BooleanField(default=True)
     time_limit_seconds = models.PositiveIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    is_public = models.BooleanField(default=False, db_index=True)
 
     def __str__(self):
         return self.title.get("en") or f"Assessment {str(self.id)[:8]}"
@@ -128,4 +129,59 @@ class ItemResponse(models.Model):
         unique_together = ("attempt", "assessment_item")
 
 
+class Section(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    external_id = models.CharField(max_length=64, unique=True, db_index=True)
+    name = models.CharField(max_length=120, blank=True, default="")
+    teachers = models.ManyToManyField(
+        Player, blank=True, related_name="taught_sections"
+    )
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
 
+    def __str__(self):
+        return self.name or self.external_id
+
+
+class Enrollment(models.Model):
+    section = models.ForeignKey(
+        Section, on_delete=models.CASCADE, related_name="enrollments"
+    )
+    player = models.ForeignKey(
+        Player, on_delete=models.CASCADE, related_name="enrollments"
+    )
+    is_active = models.BooleanField(default=True)
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = (("section", "player"),)
+
+    def __str__(self):
+        return f"{self.player_id} in {self.section.external_id}"
+
+
+class Assignment(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    assessment = models.ForeignKey(
+        Assessment, on_delete=models.CASCADE, related_name="assignments"
+    )
+    section = models.ForeignKey(
+        Section,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="assignments",
+    )
+    assigned_players = models.ManyToManyField(
+        Player, blank=True, related_name="direct_assignments"
+    )
+    opens_at = models.DateTimeField(null=True, blank=True)
+    due_at = models.DateTimeField(null=True, blank=True)
+    is_open = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        Player,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="created_assignments",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)

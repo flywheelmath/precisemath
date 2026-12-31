@@ -11,4 +11,5 @@ urlpatterns = [
     path("me/", views.me_view, name="auth-me"),
     path("change-password/", views.change_password_view, name="auth-change-password"),
     path("delete-account/", views.delete_account_view, name="auth-delete-accout"),
+    path("anonymization-salt/", views.anonymization_salt_view, name="anonymization-salt"),
 ]

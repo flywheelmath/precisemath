@@ -7,6 +7,7 @@ urlpatterns = [
     path("player/", views.player_view, name="engine-player"),
 
     path("assessments/", views.list_assessments_view, name="engine-list-assessments"),
+    path("assessments/public/", views.list_public_assessments_view, name="engine-list_public_assessments"),
     path("assessments/create/", views.create_assessment_view, name="assessment-create"),
     path("assessments/<uuid:assessment_id>/", views.assessment_detail_view, name="assessment-detail"),
     path("assessments/<uuid:assessment_id>/attempts/", views.start_attempt_view, name="engine-start-attempt"),
@@ -28,4 +29,10 @@ urlpatterns = [
     path("skills/", views.skills_view, name="skills-list"),
 
     path("translate/", views.translate_text_view, name="engine-translate"),
+
+    path("sections/sync/", views.sync_sections_view, name="sections-sync"),
+    path("sections/", views.sections_list_view, name="sections-list"),
+    path("sections/<uuid:section_id>/", views.section_detail_view, name="section-detail"),
+    path("assignments/", views.assignments_view, name="assignments-list"),
+    path("assignments/<uuid:assignment_id>/", views.assignment_detail_view, name="assignment-detail"),
 ]

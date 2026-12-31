@@ -326,7 +326,8 @@
   padding: 1.25rem;
   border: 1px solid var(--pm-border);
   border-radius: var(--pm-radius-lg);
-  background: var(--pm-surface);
+  background: #ffffff;
+  color: #1f2937;
 }
 
 .pm-table {

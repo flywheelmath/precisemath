@@ -9,10 +9,12 @@ import {
 } from '@/services/engineApi'
 import { localizeContent } from '@/utils/localizeContent'
 import type { SupportedLocale } from '@/i18n'
-import { resolveStudentName } from '@/utils/rosterCrosswalk'
+import { useCrosswalkStore } from '@/stores/crosswalk'
 import TeacherAssessmentNav from '@/components/teacher/TeacherAssessmentNav.vue';
 
 const route = useRoute()
+const crosswalk = useCrosswalkStore()
+
 const assessmentId = String(route.params.assessmentId)
 const { locale } = useI18n()
 const currentLocale = computed<SupportedLocale>(() => (locale.value === 'es' ? 'es' : 'en'))
@@ -28,20 +30,6 @@ const errorMessage = ref<string | null>(null)
 const currentEntry = computed<ManualGradeItemDTO | null>(
   () => queue.value[currentIndex.value] ?? null,
 )
-
-function loadLocalCrosswalk(): Record<string, string> {
-  try {
-    const raw = localStorage.getItem('precisemath_roster_crosswalk')
-    return raw ? JSON.parse(raw) : {}
-  } catch {
-    return {}
-  }
-}
-
-function displayName(entry: ManualGradeItemDTO): string {
-  const crosswalk = loadLocalCrosswalk()
-  return crosswalk[entry.player_id] || entry.pseudonym || entry.player_id.slice(0, 8)
-}
 
 function syncInputs(): void {
   const entry = currentEntry.value
@@ -129,8 +117,7 @@ onMounted(() => {
 
     <section v-else class="pm-card">
       <div class="meta-row">
-        <strong>{{ resolveStudentName(currentEntry.player_id, currentEntry.pseudonym) }}</strong>
-        <strong>{{ displayName(currentEntry) }}</strong>
+        <strong>{{ crosswalk.resolveName(currentEntry.player_id, currentEntry.pseudonym) }}</strong>
         <span>Item {{ currentIndex + 1 }} of {{ queue.length }}</span>
       </div>
 

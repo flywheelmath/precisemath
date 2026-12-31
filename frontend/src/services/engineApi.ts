@@ -92,6 +92,7 @@ export interface AssessmentSummaryDTO {
   lock_on_exit: boolean;
   time_limit_seconds: number | null;
   item_count: number;
+  is_public?: boolean;
 }
 
 export async function listAssessments(): Promise<AssessmentSummaryDTO[]> {
@@ -270,4 +271,11 @@ export async function updateAssessment(
 ): Promise<any> {
   const { data } = await api.patch(`/engine/assessments/${assessmentId}/`, payload)
   return data
+}
+
+export async function listPublicAssessments(q = ''): Promise<AssessmentSummaryDTO[]> {
+  const { data } = await api.get<AssessmentSummaryDTO[]>('/engine/assessments/public/', {
+    params: q ? { q } : undefined,
+  });
+  return data;
 }

@@ -6,10 +6,12 @@ import {
   unlockAttempt,
   type ProctorAttemptDTO,
 } from '@/services/engineApi'
-import { resolveStudentName } from '@/utils/rosterCrosswalk'
+import { useCrosswalkStore } from '@/stores/crosswalk'
 import TeacherAssessmentNav from '@/components/teacher/TeacherAssessmentNav.vue';
 
 const route = useRoute()
+const crosswalk = useCrosswalkStore()
+
 const assessmentId = String(route.params.assessmentId)
 
 const attempts = ref<ProctorAttemptDTO[]>([])
@@ -17,20 +19,6 @@ const isLoading = ref(true)
 const errorMessage = ref<string | null>(null)
 const unlockingId = ref<string | null>(null)
 let pollTimer: number | null = null
-
-function loadLocalCrosswalk(): Record<string, string> {
-  try {
-    const raw = localStorage.getItem('precisemath_roster_crosswalk')
-    return raw ? JSON.parse(raw) : {}
-  } catch {
-    return {}
-  }
-}
-
-function displayName(row: ProctorAttemptDTO): string {
-  const crosswalk = loadLocalCrosswalk()
-  return crosswalk[row.player_id] || row.pseudonym || row.player_id.slice(0, 8)
-}
 
 async function refresh(): Promise<void> {
   try {
@@ -95,7 +83,6 @@ onBeforeUnmount(() => {
       <thead>
         <tr>
           <th>Student</th>
-          <th>Pseudonym</th>
           <th>Status</th>
           <th>Progress</th>
           <th>Lock Reason</th>
@@ -108,8 +95,7 @@ onBeforeUnmount(() => {
           :key="row.attempt_id"
           :class="{ locked: row.is_locked }"
         >
-          <td>{{ resolveStudentName(row.player_id, row.pseudonym) }}</td>
-          <td>{{ displayName(row) }}</td>
+          <td>{{ crosswalk.resolveName(row.player_id, row.pseudonym) }}</td>
           <td>{{ row.status }}</td>
           <td>{{ row.answered_count }} / {{ row.total_items }}</td>
           <td>{{ row.lock_reason || '—' }}</td>

@@ -5,6 +5,7 @@ import { listAssessments, type AssessmentSummaryDTO } from '@/services/engineApi
 import { localizeContent } from '@/utils/localizeContent';
 import type { SupportedLocale } from '@/i18n';
 import { useIdentityStore } from '@/stores/identity';
+import AssignAssessmentModal from '@/components/assessments/AssignAssessmentModal.vue';
 
 const identityStore = useIdentityStore();
 const isAdmin = computed(() => Boolean(identityStore.player?.is_staff));
@@ -28,6 +29,24 @@ async function loadAssessments(): Promise<void> {
   }
 }
 
+const assignModal = ref<{ open: boolean; id: string; title: string }>({
+  open: false,
+  id: '',
+  title: '',
+});
+
+function openAssignModal(assessment: AssessmentSummaryDTO): void {
+  assignModal.value = {
+    open: true,
+    id: assessment.id,
+    title: localizeContent(assessment.title, currentLocale.value),
+  };
+}
+
+function closeAssignModal(): void {
+  assignModal.value.open = false;
+}
+
 onMounted(() => {
   void loadAssessments();
 });
@@ -43,9 +62,11 @@ onMounted(() => {
 
       <div v-if="isAdmin" class="header-actions">
         <RouterLink :to="{ name: 'items' }" class="pm-btn small">Item Bank</RouterLink>
+        <RouterLink :to="{ name: 'assessments-public' }" class="pm-btn small">Assessment Bank</RouterLink>
         <RouterLink :to="{ name: 'assessment-builder' }" class="pm-btn primary small">
           + New Assessment
         </RouterLink>
+        <RouterLink :to="{ name: 'sections' }" class="pm-btn small">Sections</RouterLink>
       </div>
     </header>
 
@@ -120,6 +141,13 @@ onMounted(() => {
             >
               Analytics
             </RouterLink>
+            <button
+              type="button"
+              class="pm-btn small"
+              @click="openAssignModal(item)"
+            >
+              Assign
+            </button>
           </template>
           <RouterLink
             :to="{ name: 'assessment-session', params: { assessmentId: item.id } }"
@@ -130,6 +158,12 @@ onMounted(() => {
         </div>
       </li>
     </ul>
+    <AssignAssessmentModal
+      :open="assignModal.open"
+      :assessment-id="assignModal.id"
+      :assessment-title="assignModal.title"
+      @close="closeAssignModal"
+    />
   </main>
 </template>
 

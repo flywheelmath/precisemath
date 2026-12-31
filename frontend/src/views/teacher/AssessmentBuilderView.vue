@@ -1,4 +1,3 @@
-<!-- src/views/AssessmentBuilderView.vue -->
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -69,6 +68,7 @@ const assessmentForm = reactive({
   titleEs: '',
   force_fullscreen: true,
   lock_on_exit: true,
+  is_public: false,
   time_limit_minutes: '' as string | number,
 });
 
@@ -136,6 +136,7 @@ async function loadExistingAssessment(id: string): Promise<void> {
     assessmentForm.titleEs = existing.title?.es ?? '';
     assessmentForm.force_fullscreen = Boolean(existing.force_fullscreen);
     assessmentForm.lock_on_exit = Boolean(existing.lock_on_exit);
+    assessmentForm.is_public = Boolean(existing.is_public);
     assessmentForm.time_limit_minutes =
       existing.time_limit_seconds != null && existing.time_limit_seconds > 0
         ? Math.round(existing.time_limit_seconds / 60)
@@ -257,6 +258,7 @@ function buildPayload() {
     },
     force_fullscreen: assessmentForm.force_fullscreen,
     lock_on_exit: assessmentForm.lock_on_exit,
+    is_public: assessmentForm.is_public,
     time_limit_seconds: timeLimitSeconds,
     default_calculators: [...defaultCalculators.value],
     items: selectedItems.value.map((entry) => ({
@@ -369,6 +371,10 @@ onMounted(async () => {
             <input v-model="assessmentForm.lock_on_exit" type="checkbox" />
             <span>Lock on exit</span>
           </label>
+          <label class="pm-check">
+            <input v-model="assessmentForm.is_public" type="checkbox" />
+            <span>Make public</span>
+          </label>
           <label class="pm-field inline time-limit">
             <span>Time limit (min)</span>
             <input
@@ -420,7 +426,11 @@ onMounted(async () => {
           >
             <div class="selected-top">
               <strong>Q{{ idx + 1 }}.</strong>
-              <span class="selected-prompt">{{ previewText(entry.item.prompt) }}</span>
+              <span
+                :key="`selected-prompt-${entry.item.id}-${idx}`"
+                v-katex="previewText(entry.item.prompt)"
+                class="selected-prompt"
+              />
               <div class="pm-row">
                 <button
                   type="button"

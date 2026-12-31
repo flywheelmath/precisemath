@@ -1,9 +1,10 @@
 from django.core.exceptions import ObjectDoesNotExist
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from ..models import Assessment, AssessmentItem, Attempt, ItemResponse
@@ -43,24 +44,6 @@ def player_view(request):
     )
 
 
-@api_view(["GET"])
-@permission_classes([AllowAny])
-def list_assessments_view(request):
-    assessments = Assessment.objects.order_by("-created_at")
-    data = [
-        {
-            "id": str(a.id),
-            "title": a.title,
-            "force_fullscreen": a.force_fullscreen,
-            "lock_on_exit": a.lock_on_exit,
-            "time_limit_seconds": a.time_limit_seconds,
-            "item_count": a.assessment_items.count(),
-        }
-        for a in assessments
-    ]
-    return Response(data, status=status.HTTP_200_OK)
-
-
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def start_attempt_view(request, assessment_id):
@@ -73,6 +56,38 @@ def start_attempt_view(request, assessment_id):
         )
 
     assessment = get_object_or_404(Assessment, id=assessment_id)
+
+    user = request.user if request.user.is_authenticated else player.user
+    is_staff = bool(user and (user.is_staff or user.is_superuser))
+
+    if not assessment.is_public and not is_staff:
+        if player.is_guest:
+            return Response(
+                {"detail": "Guests can only start public assessments."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        now = timezone.now()
+        has_active_assignment = (
+            assessment.assignments.filter(is_open=True)
+            .filter(Q(opens_at__isnull=True) | Q(opens_at__lte=now))
+            .filter(Q(due_at__isnull=True) | Q(due_at__gte=now))
+            .filter(
+                Q(
+                    section__is_active=True,
+                    section__enrollments__player=player,
+                    section__enrollments__is_active=True,
+                )
+                | Q(assigned_players=player)
+            )
+            .exists()
+        )
+        if not has_active_assignment:
+            return Response(
+                {"detail": "This assessment is not assigned to you."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
     language = request.data.get("language", "en")
 
     attempt, created = Attempt.objects.get_or_create(
