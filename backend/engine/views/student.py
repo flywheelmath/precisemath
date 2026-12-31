@@ -103,7 +103,7 @@ def start_attempt_view(request, assessment_id):
                 "time_limit_seconds": assessment.time_limit_seconds,
             },
             "items": ordered_items,
-            "responses": existing_responses,
+            "initial_responses": existing_responses,
             "resume_index": resume_index,
         },
         status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,

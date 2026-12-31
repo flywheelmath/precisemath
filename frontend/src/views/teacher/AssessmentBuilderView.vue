@@ -1,7 +1,7 @@
 <!-- src/views/AssessmentBuilderView.vue -->
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import {
   defaultStrategyFor,
   INTERACTION_TYPE_OPTIONS,
@@ -16,7 +16,11 @@ import ItemSearchPanel from '@/components/items/ItemSearchPanel.vue';
 import ItemEditorPanel from '@/components/items/ItemEditorPanel.vue';
 import ItemPreviewModal, { type PreviewableItem } from '@/components/items/ItemPreviewModal.vue';
 import AssessmentPreviewModal from '@/components/builder/AssessmentPreviewModal.vue';
-import { createAssessment } from '@/services/engineApi';
+import {
+  createAssessment,
+  getAssessment,
+  updateAssessment,
+} from '@/services/engineApi';
 
 export type CalculatorType = 'four_function' | 'scientific' | 'graphing';
 
@@ -34,7 +38,13 @@ interface DraftAssessmentItem {
   calculators: CalculatorType[];
 }
 
+const route = useRoute();
 const router = useRouter();
+
+const assessmentId = computed(() =>
+  route.params.assessmentId ? String(route.params.assessmentId) : null,
+);
+const isEditing = computed(() => Boolean(assessmentId.value));
 
 // --- Reference data ---
 const topicTree = ref<TopicTreeNode[]>([]);
@@ -63,6 +73,7 @@ const assessmentForm = reactive({
 });
 
 const selectedItems = ref<DraftAssessmentItem[]>([]);
+const loadingAssessment = ref(false);
 const savingAssessment = ref(false);
 const assessmentError = ref('');
 const assessmentSuccess = ref('');
@@ -114,6 +125,50 @@ async function loadReferenceData(): Promise<void> {
   ]);
   topicTree.value = tree;
   standards.value = stds;
+}
+
+async function loadExistingAssessment(id: string): Promise<void> {
+  loadingAssessment.value = true;
+  assessmentError.value = '';
+  try {
+    const existing = await getAssessment(id);
+    assessmentForm.titleEn = existing.title?.en ?? '';
+    assessmentForm.titleEs = existing.title?.es ?? '';
+    assessmentForm.force_fullscreen = Boolean(existing.force_fullscreen);
+    assessmentForm.lock_on_exit = Boolean(existing.lock_on_exit);
+    assessmentForm.time_limit_minutes =
+      existing.time_limit_seconds != null && existing.time_limit_seconds > 0
+        ? Math.round(existing.time_limit_seconds / 60)
+        : '';
+
+    if (Array.isArray(existing.default_calculators)) {
+      defaultCalculators.value = [...existing.default_calculators];
+    }
+
+    if (Array.isArray(existing.items)) {
+      const hydrated = await Promise.all(
+        existing.items.map(async (row: any) => {
+          const itemId = row.item_id ?? row.item?.id;
+          const item = row.item ?? (await itemsApi.get(itemId));
+          return {
+            item,
+            interaction_type: row.interaction_type,
+            scoring_strategy: row.scoring_strategy ?? defaultStrategyFor(row.interaction_type),
+            max_points: Number(row.max_points) || 1,
+            calculators: Array.isArray(row.calculators)
+              ? [...row.calculators]
+              : [...defaultCalculators.value],
+          };
+        }),
+      );
+      selectedItems.value = hydrated;
+    }
+  } catch (err: any) {
+    assessmentError.value =
+      err?.response?.data?.detail ?? 'Failed to load assessment.';
+  } finally {
+    loadingAssessment.value = false;
+  }
 }
 
 function addItemToAssessment(item: ItemRecord): void {
@@ -188,7 +243,33 @@ function removeSelected(index: number): void {
   selectedItems.value.splice(index, 1);
 }
 
-async function handleCreateAssessment(): Promise<void> {
+function buildPayload() {
+  const mins = Number(assessmentForm.time_limit_minutes);
+  const timeLimitSeconds =
+    assessmentForm.time_limit_minutes !== '' && Number.isFinite(mins) && mins > 0
+      ? Math.round(mins * 60)
+      : null;
+
+  return {
+    title: {
+      en: assessmentForm.titleEn.trim(),
+      es: assessmentForm.titleEs.trim(),
+    },
+    force_fullscreen: assessmentForm.force_fullscreen,
+    lock_on_exit: assessmentForm.lock_on_exit,
+    time_limit_seconds: timeLimitSeconds,
+    default_calculators: [...defaultCalculators.value],
+    items: selectedItems.value.map((entry) => ({
+      item_id: entry.item.id,
+      interaction_type: entry.interaction_type,
+      scoring_strategy: entry.scoring_strategy,
+      max_points: Number(entry.max_points) || 1,
+      calculators: [...entry.calculators],
+    })),
+  };
+}
+
+async function handleSaveAssessment(forceClone = false): Promise<void> {
   assessmentError.value = '';
   assessmentSuccess.value = '';
 
@@ -201,53 +282,42 @@ async function handleCreateAssessment(): Promise<void> {
     return;
   }
 
-  const mins = Number(assessmentForm.time_limit_minutes);
-  const timeLimitSeconds =
-    assessmentForm.time_limit_minutes !== '' && Number.isFinite(mins) && mins > 0
-      ? Math.round(mins * 60)
-      : null;
-
   savingAssessment.value = true;
   try {
-    const created = await createAssessment({
-      title: {
-        en: assessmentForm.titleEn.trim(),
-        es: assessmentForm.titleEs.trim(),
-      },
-      force_fullscreen: assessmentForm.force_fullscreen,
-      lock_on_exit: assessmentForm.lock_on_exit,
-      time_limit_seconds: timeLimitSeconds,
-      default_calculators: [...defaultCalculators.value],
-      items: selectedItems.value.map((entry) => ({
-        item_id: entry.item.id,
-        interaction_type: entry.interaction_type,
-        scoring_strategy: entry.scoring_strategy,
-        max_points: Number(entry.max_points) || 1,
-        calculators: [...entry.calculators],
-      })),
-    });
-    assessmentSuccess.value = `Created "${created.title.en}" (${created.item_count} items).`;
-    await router.push({
-      name: 'assessment-proctor',
-      params: { assessmentId: created.id },
-    });
+    const payload = buildPayload();
+    if (isEditing.value && assessmentId.value && !forceClone) {
+      const updated = await updateAssessment(assessmentId.value, payload);
+      assessmentSuccess.value = `Saved changes to "${updated.title.en}".`;
+    } else {
+      const created = await createAssessment(payload);
+      assessmentSuccess.value = `Created "${created.title.en}" (${created.item_count} items).`;
+      await router.push({
+        name: 'assessment-proctor',
+        params: { assessmentId: created.id },
+      });
+    }
   } catch (err: any) {
     assessmentError.value =
-      err?.response?.data?.detail ?? 'Failed to create assessment.';
+      err?.response?.data?.detail ?? 'Failed to save assessment.';
   } finally {
     savingAssessment.value = false;
   }
 }
 
-onMounted(() => {
-  void loadReferenceData();
+onMounted(async () => {
+  await loadReferenceData();
+  if (assessmentId.value) {
+    await loadExistingAssessment(assessmentId.value);
+  }
 });
 </script>
 
 <template>
   <main class="pm-shell">
     <header class="pm-row-between">
-      <h1 class="builder-title">Assessment Builder</h1>
+      <h1 class="builder-title">
+        {{ isEditing ? 'Edit Assessment' : 'New Assessment' }}
+      </h1>
       <div class="pm-row">
         <button type="button" class="pm-btn" @click="router.push({ name: 'assessments' })">
           Back to Assessments
@@ -263,7 +333,9 @@ onMounted(() => {
       </div>
     </header>
 
-    <div class="builder-grid">
+    <div v-if="loadingAssessment" class="pm-banner">Loading assessment…</div>
+
+    <div v-else class="builder-grid">
       <!-- Left: Assessment metadata & included items -->
       <section class="pm-panel">
         <h2 class="panel-heading">Assessment Settings &amp; Items</h2>
@@ -430,14 +502,31 @@ onMounted(() => {
         <p v-if="assessmentError" class="pm-msg error">{{ assessmentError }}</p>
         <p v-if="assessmentSuccess" class="pm-msg ok">{{ assessmentSuccess }}</p>
 
-        <button
-          type="button"
-          class="pm-btn primary"
-          :disabled="savingAssessment"
-          @click="handleCreateAssessment"
-        >
-          {{ savingAssessment ? 'Creating…' : 'Create Assessment' }}
-        </button>
+        <div class="pm-row">
+          <button
+            type="button"
+            class="pm-btn primary"
+            :disabled="savingAssessment"
+            @click="handleSaveAssessment(false)"
+          >
+            <template v-if="isEditing">
+              {{ savingAssessment ? 'Saving Changes…' : 'Save Changes' }}
+            </template>
+            <template v-else>
+              {{ savingAssessment ? 'Creating…' : 'Create Assessment' }}
+            </template>
+          </button>
+
+          <button
+            v-if="isEditing"
+            type="button"
+            class="pm-btn"
+            :disabled="savingAssessment"
+            @click="handleSaveAssessment(true)"
+          >
+            Save as New Copy
+          </button>
+        </div>
       </section>
 
       <!-- Right: Fixed-window toggle between Search Items and New/Edit/Clone Item -->

@@ -20,16 +20,16 @@ const isAdmin = computed(() => Boolean(identityStore.player?.is_staff));
       <div class="identity-bar">
         <template v-if="identityStore.player">
           <PseudonymDisplay />
-          <router-link v-if="identityStore.isAuthenticated" to="/profile" class="pm-btn small">
+          <router-link v-if="identityStore.isAuthenticated" :to="{ name: 'profile' }" class="pm-btn small">
             Profile
           </router-link>
-          <LogOutButton v-if="identityStore.isAuthenticated"/>
-          <button v-else type="button" class="pm-btn primary small" @click="router.push('/signin')">
+          <LogOutButton v-if="identityStore.isAuthenticated" />
+          <button v-else type="button" class="pm-btn primary small" @click="router.push({ name: 'signin' })">
             Sign In
           </button>
         </template>
         <template v-else>
-          <button type="button" class="pm-btn primary small" @click="router.push('/signin')">
+          <button type="button" class="pm-btn primary small" @click="router.push({ name: 'signin' })">
             Sign In
           </button>
         </template>
@@ -38,15 +38,32 @@ const isAdmin = computed(() => Boolean(identityStore.player?.is_staff));
     </header>
 
     <section class="hub-grid">
-      <router-link to="/assessments" class="pm-card hub-card">
+      <router-link :to="{ name: 'assessments' }" class="pm-card hub-card">
         <h2>Assessments</h2>
-        <p class="pm-muted">{{ isAdmin ? 'Take, proctor, or grade assessments' : 'Take an assessment' }}</p>
+        <p class="pm-muted">
+          {{ isAdmin ? 'Take, proctor, grade, or view analytics' : 'Take an assessment' }}
+        </p>
       </router-link>
 
-      <router-link to="/practice" class="pm-card hub-card">
+      <router-link :to="{ name: 'practice' }" class="pm-card hub-card">
         <h2>Practice</h2>
         <p class="pm-muted">Build fluency</p>
       </router-link>
+    </section>
+
+    <section v-if="isAdmin" class="teacher-hub">
+      <h3 class="section-label">Teacher Tools</h3>
+      <div class="hub-grid">
+        <router-link :to="{ name: 'assessment-builder' }" class="pm-card hub-card">
+          <h2>New Assessment</h2>
+          <p class="pm-muted">Assemble items and settings</p>
+        </router-link>
+
+        <router-link :to="{ name: 'items' }" class="pm-card hub-card">
+          <h2>Item Bank</h2>
+          <p class="pm-muted">Author and manage items</p>
+        </router-link>
+      </div>
     </section>
   </main>
 </template>
@@ -67,13 +84,25 @@ const isAdmin = computed(() => Boolean(identityStore.player?.is_staff));
 .identity-bar {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.75rem;
 }
 
 .hub-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1.25rem;
+}
+
+.teacher-hub {
+  margin-top: 1.75rem;
+}
+
+.section-label {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.75;
 }
 
 .hub-card {

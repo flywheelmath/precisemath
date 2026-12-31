@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
   createInitialSessionState,
@@ -24,6 +24,7 @@ import {
 } from '@/features/calculator'
 
 const route = useRoute()
+const router = useRouter()
 const { locale, t } = useI18n()
 
 const assessmentId = computed(() => String(route.params.assessmentId ?? ''))
@@ -226,6 +227,7 @@ async function runEffect(effect: SessionEffect): Promise<void> {
     try {
       const res = await submitAttempt(effect.attemptId)
       dispatch({ type: 'SUBMIT_SUCCEEDED', submittedAt: res.submitted_at })
+      await router.push({ name: 'home' })
     } catch (err: any) {
       dispatch({
         type: 'SUBMIT_FAILED',
@@ -251,7 +253,7 @@ async function loadSession(): Promise<void> {
       type: 'SESSION_LOADED',
       attemptId: data.attempt_id,
       items: data.items,
-      initialResponses: data.initial_responses,
+      initialResponses: data.initial_responses ?? {},
       isLocked: data.is_locked,
       lockReason: data.lock_reason,
       submittedAt: data.submitted_at,
@@ -544,9 +546,11 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="item-body">
-          <p class="item-prompt">
-            {{ localizeContent(currentItem.prompt, currentLocale) }}
-          </p>
+          <p
+            :key="`${currentItem.assessment_item_id}-${currentLocale}`"
+            v-katex="localizeContent(currentItem.prompt, currentLocale)"
+            class="item-prompt"
+          />
 
           <component
             :is="currentRenderer"

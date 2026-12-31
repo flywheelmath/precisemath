@@ -1,4 +1,4 @@
-<!-- src/components/builder/ItemSearchPanel.vue -->
+<!-- src/components/items/ItemSearchPanel.vue -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import {
@@ -11,6 +11,7 @@ import {
 } from '@/services/itemsApi';
 import SkillTagPicker from '@/components/builder/SkillTagPicker.vue';
 import StandardTagPicker from '@/components/builder/StandardTagPicker.vue';
+import { debounce } from '@/utils/debounce';
 
 interface Props {
   topicTree: TopicTreeNode[];
@@ -197,9 +198,11 @@ onMounted(() => {
             </span>
           </div>
 
-          <p class="prompt-preview">
-            {{ item.prompt?.[props.locale] || item.prompt?.en || '(empty prompt)' }}
-          </p>
+          <p
+            :key="`search-prompt-${item.id}-${props.locale}`"
+            v-katex="item.prompt?.[props.locale] || item.prompt?.en || '(empty prompt)'"
+            class="prompt-preview"
+          />
 
           <div class="pm-chip-row">
             <span v-for="code in item.standards" :key="code" class="pm-badge std">

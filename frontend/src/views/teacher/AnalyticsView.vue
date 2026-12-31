@@ -9,6 +9,7 @@ import {
 import { loadLocalCrosswalk, resolveStudentName } from '@/utils/rosterCrosswalk'
 import { localizeContent } from '@/utils/localizeContent'
 import type { SupportedLocale } from '@/i18n'
+import TeacherAssessmentNav from '@/components/teacher/TeacherAssessmentNav.vue';
 
 const route = useRoute()
 const assessmentId = computed(() => String(route.params.assessmentId))
@@ -113,6 +114,7 @@ onMounted(() => {
 
 <template>
   <main class="pm-shell">
+    <TeacherAssessmentNav :assessment-id="assessmentId"/>
     <header class="view-header">
       <h1>Analytics</h1>
       <div class="header-actions">

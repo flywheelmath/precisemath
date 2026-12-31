@@ -23,43 +23,10 @@ const router = createRouter({
       meta: { title: 'Assessments — PreciseMath' },
     },
     {
-      path: '/teacher/items',
-      name: 'items',
-      component: () => import('@/views/teacher/ItemBankView.vue'),
-      meta: { title: 'Item Bank — PreciseMath' },
-    },
-
-    {
       path: '/assessments/:assessmentId',
       name: 'assessment-session',
       component: () => import('@/views/engine/SessionView.vue'),
       meta: { title: 'Assessment — PreciseMath' },
-    },
-    {
-      path: '/teacher/assessments/new',
-      name: 'assessment-builder',
-      component: () => import('@/views/teacher/AssessmentBuilderView.vue'),
-      meta: { title: 'Assessment Builder — PreciseMath' },
-    },
-    {
-      path: '/teacher/assessments/:assessmentId/proctor',
-      name: 'assessment-proctor',
-      component: () => import('@/views/teacher/ProctorView.vue'),
-    },
-    {
-      path: '/teacher/assessments/:assessmentId/grade',
-      name: 'assessment-speed-grader',
-      component: () => import('@/views/teacher/SpeedGraderView.vue'),
-    },
-    {
-      path: '/teacher/assessments/:assessmentId/attempts/:attemptId/grade',
-      name: 'student-grader',
-      component: () => import('@/views/teacher/StudentGraderView.vue'),
-    },
-    {
-      path: '/teacher/assessments/:assessmentId/analytics',
-      name: 'assessment-analytics',
-      component: () => import('@/views/teacher/AnalyticsView.vue'),
     },
     {
       path: '/practice',
@@ -91,6 +58,55 @@ const router = createRouter({
       name: 'delete-account',
       component: () => import('@/views/auth/DeleteAccountView.vue'),
       meta: { requiresAuth: true, title: 'Delete Account — PreciseMath' },
+    },
+
+    {
+      path: '/teacher/items',
+      name: 'items',
+      component: () => import('@/views/teacher/ItemBankView.vue'),
+      meta: { requiresAuth: true, title: 'Item Bank — PreciseMath' },
+    },
+    {
+      path: '/teacher/assessments/:assessmentId/edit',
+      name: 'assessment-edit',
+      component: () => import('@/views/teacher/AssessmentBuilderView.vue'),
+      meta: { requiresAuth: true, title: 'Edit Assessment — PreciseMath' },
+    },
+    {
+      path: '/teacher/assessments/new',
+      name: 'assessment-builder',
+      component: () => import('@/views/teacher/AssessmentBuilderView.vue'),
+      meta: { requiresAuth: true, title: 'Assessment Builder — PreciseMath' },
+    },
+    {
+      path: '/teacher/assessments/:assessmentId/proctor',
+      name: 'assessment-proctor',
+      component: () => import('@/views/teacher/ProctorView.vue'),
+      meta: { requiresAuth: true, title: 'Proctor — PreciseMath' },
+    },
+    {
+      path: '/teacher/assessments/:assessmentId/grade',
+      name: 'assessment-speed-grader',
+      component: () => import('@/views/teacher/SpeedGraderView.vue'),
+      meta: { requiresAuth: true, title: 'Speed Grader — PreciseMath' },
+    },
+    {
+      path: '/teacher/assessments/:assessmentId/attempts',
+      name: 'student-grader-entry',
+      component: () => import('@/views/teacher/StudentGraderRedirect.vue'),
+      meta: { requiresAuth: true, title: 'Student Grader — PreciseMath' },
+    },
+    {
+      path: '/teacher/assessments/:assessmentId/attempts/:attemptId/grade',
+      name: 'student-grader',
+      component: () => import('@/views/teacher/StudentGraderView.vue'),
+      meta: { requiresAuth: true, title: 'Student Grader — PreciseMath' },
+    },
+    {
+      path: '/teacher/assessments/:assessmentId/analytics',
+      name: 'assessment-analytics',
+      component: () => import('@/views/teacher/AnalyticsView.vue'),
+      meta: { requiresAuth: true, title: 'Analytics — PreciseMath' },
     },
   ],
 });

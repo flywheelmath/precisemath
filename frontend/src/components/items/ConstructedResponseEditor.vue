@@ -209,18 +209,6 @@ function createMathField(initialLatex = ''): MathfieldElement {
   mf.addEventListener('input', () => {
     commitFromDom(true)
   })
-  mf.addEventListener('keydown', (e: KeyboardEvent) => {
-    if (e.key === 'Escape' || e.key === 'Enter') {
-      e.preventDefault()
-      moveCaretAfterNode(mf)
-      return
-    }
-    if ((e.key === 'Backspace' || e.key === 'Delete') && mf.value.trim() === '') {
-      e.preventDefault()
-      removeMathField(mf)
-    }
-  })
-
   mf.addEventListener('move-out', (e: Event) => {
     const detail = (e as CustomEvent<{ direction: 'forward' | 'backward' | 'upward' | 'downward' }>).detail
     if (detail.direction === 'forward') {
@@ -235,53 +223,42 @@ function createMathField(initialLatex = ''): MathfieldElement {
   return mf
 }
 
-function moveCaretAfterNode(node: Node): void {
+function moveCaretOutside(mf: MathfieldElement, side: 'after' | 'before'): void {
   const editor = editorRef.value
-  if (!editor) return
+  const parent = mf.parentNode
+  if (!editor || !parent) return
+
   activeMathField.value = null
 
-  let next = node.nextSibling
-  if (!next || next.nodeType !== Node.TEXT_NODE) {
-    const spacer = document.createTextNode(' ')
-    node.parentNode?.insertBefore(spacer, node.nextSibling)
-    next = spacer
-  }
-
-  editor.focus()
-  const range = document.createRange()
-  range.setStart(next, next.textContent?.startsWith(' ') ? 1 : 0)
-  range.collapse(true)
-  const sel = window.getSelection()
-  sel?.removeAllRanges()
-  sel?.addRange(range)
-}
-
-function moveCaretOutside(mf: MathfieldElement, side: 'after' | 'before'): void {
-  const parent = mf.parentNode
-  if (!parent) return
-
   let target = side === 'after' ? mf.nextSibling : mf.previousSibling
-
-  // Ensure there is an actual text node to land in
   if (!target || target.nodeType !== Node.TEXT_NODE) {
-    target = document.createTextNode('\u00A0') // non-breaking space or ' '
+    target = document.createTextNode('\u00A0')
     if (side === 'after') {
       parent.insertBefore(target, mf.nextSibling)
     } else {
       parent.insertBefore(target, mf)
     }
+  } else if ((target.textContent ?? '').length === 0) {
+    target.textContent = '\u00A0'
   }
 
-  mf.blur()
-  const sel = window.getSelection()
-  if (!sel) return
+  const textNode = target
+  const offset = side === 'after' ? 1 : Math.max(0, (textNode.textContent?.length ?? 1) - 1)
 
-  const range = document.createRange()
-  const offset = side === 'after' ? 0 : (target.textContent?.length ?? 0)
-  range.setStart(target, offset)
-  range.collapse(true)
-  sel.removeAllRanges()
-  sel.addRange(range)
+  if (document.activeElement === mf) {
+    mf.blur()
+  }
+
+  requestAnimationFrame(() => {
+    editor.focus({ preventScroll: true })
+    const sel = window.getSelection()
+    if (!sel) return
+    const range = document.createRange()
+    range.setStart(textNode, Math.min(offset, textNode.textContent?.length ?? 0))
+    range.collapse(true)
+    sel.removeAllRanges()
+    sel.addRange(range)
+  })
 }
 
 function removeMathField(mf: MathfieldElement): void {

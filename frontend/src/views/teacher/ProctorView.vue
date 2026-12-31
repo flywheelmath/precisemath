@@ -7,6 +7,7 @@ import {
   type ProctorAttemptDTO,
 } from '@/services/engineApi'
 import { resolveStudentName } from '@/utils/rosterCrosswalk'
+import TeacherAssessmentNav from '@/components/teacher/TeacherAssessmentNav.vue';
 
 const route = useRoute()
 const assessmentId = String(route.params.assessmentId)
@@ -70,9 +71,20 @@ onBeforeUnmount(() => {
 
 <template>
   <main class="pm-shell">
+    <TeacherAssessmentNav :assessment-id="assessmentId"/>
     <header class="view-header">
       <h1>Proctor Strip</h1>
       <button type="button" class="pm-btn" @click="refresh">Refresh</button>
+      <div class="header-actions">
+        <RouterLink :to="{ name: 'assessments' }" class="pm-btn small">Assessments</RouterLink>
+        <RouterLink :to="{ name: 'assessment-speed-grader', params: { assessmentId } }" class="pm-btn small">
+          Speed Grader
+        </RouterLink>
+        <RouterLink :to="{ name: 'assessment-analytics', params: { assessmentId } }" class="pm-btn small">
+          Analytics
+        </RouterLink>
+        <button type="button" class="pm-btn small" @click="refresh">Refresh</button>
+      </div>
     </header>
 
     <div v-if="isLoading" class="pm-banner">Loading attempts...</div>

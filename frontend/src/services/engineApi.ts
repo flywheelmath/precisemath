@@ -258,3 +258,16 @@ export async function createAssessment(
   const { data } = await api.post('/engine/assessments/create/', payload);
   return data;
 }
+
+export async function getAssessment(assessmentId: string): Promise<any> {
+  const { data } = await api.get(`/engine/assessments/${assessmentId}/`)
+  return data
+}
+
+export async function updateAssessment(
+  assessmentId: string,
+  payload: Record<string, any>,
+): Promise<any> {
+  const { data } = await api.patch(`/engine/assessments/${assessmentId}/`, payload)
+  return data
+}

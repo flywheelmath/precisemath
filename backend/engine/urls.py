@@ -8,6 +8,7 @@ urlpatterns = [
 
     path("assessments/", views.list_assessments_view, name="engine-list-assessments"),
     path("assessments/create/", views.create_assessment_view, name="assessment-create"),
+    path("assessments/<uuid:assessment_id>/", views.assessment_detail_view, name="assessment-detail"),
     path("assessments/<uuid:assessment_id>/attempts/", views.start_attempt_view, name="engine-start-attempt"),
     path("assessments/<uuid:assessment_id>/attempts/list/", views.list_assessment_attempts_view, name="assessment-attempts-list"),
     path("assessments/<uuid:assessment_id>/speed-grader/", views.list_manual_grades_view, name="assessment-speed-grader"),

@@ -13,6 +13,7 @@ import {
 import { localizeContent } from '@/utils/localizeContent'
 import type { SupportedLocale } from '@/i18n'
 import { resolveStudentName } from '@/utils/rosterCrosswalk'
+import TeacherAssessmentNav from '@/components/teacher/TeacherAssessmentNav.vue';
 
 const route = useRoute()
 const router = useRouter()
@@ -132,6 +133,7 @@ onMounted(() => {
 
 <template>
   <main class="pm-shell narrow">
+    <TeacherAssessmentNav :assessment-id="assessmentId"/>
     <header class="view-header">
       <div>
         <h1>{{ studentLabel || 'Student Grading' }}</h1>
@@ -157,6 +159,15 @@ onMounted(() => {
         >
           Next Student
         </button>
+        <RouterLink :to="{ name: 'assessment-proctor', params: { assessmentId } }" class="pm-btn small">
+          Proctor
+        </RouterLink>
+        <RouterLink :to="{ name: 'assessment-speed-grader', params: { assessmentId } }" class="pm-btn small">
+          Speed Grader
+        </RouterLink>
+        <RouterLink :to="{ name: 'assessment-analytics', params: { assessmentId } }" class="pm-btn small">
+          Analytics
+        </RouterLink>
       </div>
     </header>
 
@@ -180,8 +191,16 @@ onMounted(() => {
           <span v-else class="pm-badge high">Scored</span>
         </div>
 
-        <p class="item-prompt">{{ localizeContent(item.prompt, currentLocale) }}</p>
-        <pre class="item-response">{{ formatResponse(item) }}</pre>
+        <p
+          :key="`prompt-${item.item_id}-${currentLocale}`"
+          v-katex="localizeContent(item.prompt, currentLocale)"
+          class="item-prompt"
+        />
+        <pre
+          :key="`resp-${item.item_id}-${item.response_id ?? 'none'}`"
+          v-katex="formatResponse(item)"
+          class="item-response"
+        />
 
         <div v-if="item.response_id" class="override-row">
           <label class="pm-field compact">

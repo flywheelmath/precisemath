@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
-import renderMathInElement from 'katex/contrib/auto-render'
+import { computed, ref, watch } from 'vue'
 import { getItemRenderer } from '@/components/items/registry'
 import { localizeContent } from '@/utils/localizeContent'
 import type { SupportedLocale } from '@/i18n'
@@ -36,32 +35,6 @@ watch(
     mockResponse.value = null
   },
 )
-
-const bodyRef = ref<HTMLElement | null>(null)
-
-async function renderMath(): Promise<void> {
-  await nextTick()
-  if (!bodyRef.value) return
-  renderMathInElement(bodyRef.value, {
-    delimiters: [
-      { left: '$$', right: '$$', display: true },
-      { left: '\\[', right: '\\]', display: true },
-      { left: '$', right: '$', display: false },
-      { left: '\\(', right: '\\)', display: false },
-    ],
-    throwOnError: false,
-  })
-}
-
-watch(
-  () => [props.open, props.item?.id, locale.value],
-  () => {
-    if (props.open && props.item) {
-      void renderMath()
-    }
-  },
-  { immediate: true },
-)
 </script>
 
 <template>
@@ -90,14 +63,19 @@ watch(
         </div>
       </header>
 
-      <div ref="bodyRef" class="preview-body">
-        <p v-if="item.stimulus?.[locale]" class="preview-stimulus">
-          {{ localizeContent(item.stimulus, locale) }}
-        </p>
-        <p class="preview-prompt">
-          {{ localizeContent(item.prompt, locale) }}
-        </p>
-
+      <div class="preview-body">
+        <p
+          v-if="item.stimulus?.[locale]"
+          :key="`stim-${item.id}-${locale}`"
+          v-katex="localizeContent(item.stimulus, locale)"
+          class="preview-stimulus"
+        />
+        <p
+          :key="`prompt-${item.id}-${locale}`"
+          v-katex="localizeContent(item.prompt, locale)"
+          class="preview-prompt"
+        />
+      
         <component
           :is="renderer"
           v-if="renderer"

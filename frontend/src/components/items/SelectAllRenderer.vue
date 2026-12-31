@@ -43,9 +43,11 @@ function toggleChoice(choiceId: string): void {
         :disabled="disabled"
         @change.stop="toggleChoice(choice.id)"
       />
-      <span class="pm-choice-label">
-        {{ localizeContent(choice.label ?? choice.text, locale) }}
-      </span>
+      <span
+        :key="`sata-${item.assessment_item_id ?? item.id}-${choice.id}-${locale}`"
+        v-katex="localizeContent(choice.label ?? choice.text, locale)"
+        class="pm-choice-label"
+      />
     </label>
   </fieldset>
 </template>

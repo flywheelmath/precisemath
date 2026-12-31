@@ -10,6 +10,7 @@ import {
 import { localizeContent } from '@/utils/localizeContent'
 import type { SupportedLocale } from '@/i18n'
 import { resolveStudentName } from '@/utils/rosterCrosswalk'
+import TeacherAssessmentNav from '@/components/teacher/TeacherAssessmentNav.vue';
 
 const route = useRoute()
 const assessmentId = String(route.params.assessmentId)
@@ -100,11 +101,22 @@ onMounted(() => {
 
 <template>
   <main class="pm-shell narrow">
+    <TeacherAssessmentNav :assessment-id="assessmentId"/>
     <header class="view-header">
       <h1>Speed Grader</h1>
       <span v-if="queue.length > 0" class="pm-muted">
         {{ queue.length }} remaining
       </span>
+      <div class="header-actions">
+        <RouterLink :to="{ name: 'assessments' }" class="pm-btn small">Assessments</RouterLink>
+        <RouterLink :to="{ name: 'assessment-proctor', params: { assessmentId } }" class="pm-btn small">
+          Proctor
+        </RouterLink>
+        <RouterLink :to="{ name: 'assessment-analytics', params: { assessmentId } }" class="pm-btn small">
+          Analytics
+        </RouterLink>
+        <span v-if="queue.length > 0" class="pm-muted">{{ queue.length }} remaining</span>
+      </div>
     </header>
 
     <div v-if="isLoading" class="pm-banner">Loading grading queue...</div>
@@ -124,12 +136,21 @@ onMounted(() => {
 
       <div>
         <h2 class="section-label">Prompt</h2>
-        <p>{{ localizeContent(currentEntry.prompt, currentLocale) }}</p>
+        <p
+          :key="`prompt-${currentEntry.response_id}-${currentLocale}`"
+          v-katex="localizeContent(currentEntry.prompt, currentLocale)"
+        />
       </div>
 
       <div>
         <h2 class="section-label">Student Response</h2>
-        <p class="response-text">{{ currentEntry.response_text || '(empty)' }}</p>
+        <p
+          v-if="currentEntry.response_text"
+          :key="`resp-${currentEntry.response_id}`"
+          v-katex="currentEntry.response_text"
+          class="response-text"
+        />
+        <p v-else class="response-text pm-muted">(empty)</p>
       </div>
 
       <form class="grade-form" @submit.prevent="handleSave">

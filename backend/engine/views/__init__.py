@@ -1,5 +1,5 @@
 from .analytics import assessment_analytics
-from .builder import create_assessment_view, translate_text_view
+from .builder import create_assessment_view, assessment_detail_view, translate_text_view
 from .item import (
     topic_tree_view,
     topics_view,
@@ -36,6 +36,7 @@ __all__ = [
     "attempt_detail_for_grading_view",
     "assessment_analytics",
     "create_assessment_view",
+    "assessment_detail_view",
     "translate_text_view",
     "topic_tree_view",
     "topics_view",

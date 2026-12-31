@@ -1,66 +1,58 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router';
 import { useIdentityStore } from '@/stores/identity';
 import PseudonymDisplay from '@/components/auth/PseudonymDisplay.vue';
 import LogOutButton from '@/components/auth/LogOutButton.vue';
 
 const identityStore = useIdentityStore();
-const router = useRouter();
 </script>
 
 <template>
-  <main class="placeholder-page">
+  <main class="pm-shell narrow">
     <header class="page-header">
-      <button type="button" class="back-link" @click="router.push('/')">Home</button>
+      <div class="header-left">
+        <RouterLink :to="{ name: 'home' }" class="pm-btn small">Home</RouterLink>
+        <RouterLink :to="{ name: 'assessments' }" class="pm-btn small">Assessments</RouterLink>
+        <RouterLink :to="{ name: 'practice' }" class="pm-btn small">Practice</RouterLink>
+      </div>
       <LogOutButton v-if="identityStore.isAuthenticated" />
     </header>
 
-    <section class="placeholder-card">
+    <section class="pm-card">
       <h1>Profile</h1>
       <div class="identity-summary">
         <PseudonymDisplay v-if="identityStore.player" />
       </div>
 
-      <p class="muted">Performance history and analytics render here.</p>
+      <p class="pm-muted">Performance history and analytics render here.</p>
 
       <div v-if="identityStore.isAuthenticated" class="account-links">
-        <router-link to="/change-password">Change Password</router-link>
-        <router-link to="/delete-account" class="danger-link">Delete Account</router-link>
+        <RouterLink :to="{ name: 'change-password' }" class="pm-btn small">
+          Change Password
+        </RouterLink>
+        <RouterLink :to="{ name: 'delete-account' }" class="pm-btn small danger-link">
+          Delete Account
+        </RouterLink>
       </div>
     </section>
   </main>
 </template>
 
 <style scoped>
-.placeholder-page {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 2rem 1.5rem;
-}
-
 .page-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 2rem;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
 }
 
-.back-link {
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 0.95rem;
-  color: inherit;
-  padding: 0;
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
-.placeholder-card {
-  padding: 2rem;
-  border-radius: 12px;
-  border: 1px solid var(--color-border, #d1d5db);
-}
-
-.placeholder-card h1 {
+h1 {
   margin: 0 0 0.75rem;
 }
 
@@ -69,19 +61,21 @@ const router = useRouter();
   font-size: 1.1rem;
 }
 
-.muted {
-  opacity: 0.8;
-}
-
 .account-links {
   display: flex;
-  gap: 1.5rem;
+  gap: 0.75rem;
   margin-top: 1.5rem;
   padding-top: 1rem;
-  border-top: 1px solid var(--color-border, #e5e7eb);
+  border-top: 1px solid var(--pm-border-subtle);
 }
 
 .danger-link {
-  color: #b91c1c;
+  border-color: var(--pm-danger, #ff5252);
+  color: var(--pm-danger, #ff8a80);
+}
+
+a.pm-btn {
+  text-decoration: none;
+  display: inline-block;
 }
 </style>

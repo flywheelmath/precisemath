@@ -1,97 +1,131 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { listAssessments, type AssessmentSummaryDTO } from '@/services/engineApi'
-import { localizeContent } from '@/utils/localizeContent'
-import type { SupportedLocale } from '@/i18n'
-import { useIdentityStore } from '@/stores/identity'
+import { computed, onMounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { listAssessments, type AssessmentSummaryDTO } from '@/services/engineApi';
+import { localizeContent } from '@/utils/localizeContent';
+import type { SupportedLocale } from '@/i18n';
+import { useIdentityStore } from '@/stores/identity';
 
-const identityStore = useIdentityStore()
-const isAdmin = computed(() => Boolean(identityStore.player?.is_staff))
+const identityStore = useIdentityStore();
+const isAdmin = computed(() => Boolean(identityStore.player?.is_staff));
 
-const { locale, t } = useI18n()
-const currentLocale = computed<SupportedLocale>(() => (locale.value === 'es' ? 'es' : 'en'))
+const { locale, t } = useI18n();
+const currentLocale = computed<SupportedLocale>(() => (locale.value === 'es' ? 'es' : 'en'));
 
-const assessments = ref<AssessmentSummaryDTO[]>([])
-const isLoading = ref(true)
-const errorMessage = ref<string | null>(null)
+const assessments = ref<AssessmentSummaryDTO[]>([]);
+const isLoading = ref(true);
+const errorMessage = ref<string | null>(null);
 
 async function loadAssessments(): Promise<void> {
-  isLoading.value = true
-  errorMessage.value = null
+  isLoading.value = true;
+  errorMessage.value = null;
   try {
-    assessments.value = await listAssessments()
+    assessments.value = await listAssessments();
   } catch (err: any) {
-    errorMessage.value = err?.response?.data?.detail ?? 'Could not load assessments.'
+    errorMessage.value = err?.response?.data?.detail ?? 'Could not load assessments.';
   } finally {
-    isLoading.value = false
+    isLoading.value = false;
   }
 }
 
 onMounted(() => {
-  void loadAssessments()
-})
+  void loadAssessments();
+});
 </script>
 
 <template>
-  <main class="assessments-shell">
-    <header class="assessments-header">
-      <h1>{{ t('nav.assessments') }}</h1>
+  <main class="pm-shell narrow">
+    <header class="view-header">
+      <div class="header-left">
+        <RouterLink :to="{ name: 'home' }" class="pm-btn small">Home</RouterLink>
+        <h1>{{ t('nav.assessments') }}</h1>
+      </div>
+
+      <div v-if="isAdmin" class="header-actions">
+        <RouterLink :to="{ name: 'items' }" class="pm-btn small">Item Bank</RouterLink>
+        <RouterLink :to="{ name: 'assessment-builder' }" class="pm-btn primary small">
+          + New Assessment
+        </RouterLink>
+      </div>
     </header>
 
-    <div v-if="isLoading" class="state-banner">
+    <div v-if="isLoading" class="pm-banner">
       {{ t('common.loading') }}
     </div>
 
-    <div v-else-if="errorMessage" class="state-banner error">
+    <div v-else-if="errorMessage" class="pm-banner error">
       <p>{{ errorMessage }}</p>
-      <button type="button" class="action-btn" @click="loadAssessments">
+      <button type="button" class="pm-btn small" @click="loadAssessments">
         {{ t('common.retry') }}
       </button>
     </div>
 
-    <div v-else-if="assessments.length === 0" class="state-banner">
-      No assessments available yet.
+    <div v-else-if="assessments.length === 0" class="pm-banner empty-banner">
+      <p>No assessments available yet.</p>
+      <RouterLink
+        v-if="isAdmin"
+        :to="{ name: 'assessment-builder' }"
+        class="pm-btn primary small"
+      >
+        Create your first assessment
+      </RouterLink>
     </div>
 
     <ul v-else class="assessment-list">
-      <li v-for="item in assessments" :key="item.id" class="assessment-card">
+      <li v-for="item in assessments" :key="item.id" class="pm-card assessment-card">
         <div class="assessment-meta">
           <h2 class="assessment-title">
             {{ localizeContent(item.title, currentLocale) }}
           </h2>
-          <p class="assessment-details">
+          <p class="pm-muted assessment-details">
             <span>{{ item.item_count }} items</span>
             <span v-if="item.time_limit_seconds">
               · {{ Math.ceil(item.time_limit_seconds / 60) }} min
             </span>
-            <span v-if="item.force_fullscreen || item.lock_on_exit" class="badge">
+            <span v-if="item.force_fullscreen || item.lock_on_exit" class="pm-badge mid">
               Proctored
             </span>
           </p>
         </div>
 
         <div class="card-actions">
-          <RouterLink
-            v-if="isAdmin"
-            :to="{ name: 'assessment-proctor', params: { assessmentId: item.id } }"
-            class="action-btn"
-          >
-            Proctor
-          </RouterLink>
-          <RouterLink
-            v-if="isAdmin"
-            :to="{ name: 'assessment-speed-grader', params: { assessmentId: item.id } }"
-            class="action-btn"
-          >
-            Grade
-          </RouterLink>
+          <template v-if="isAdmin">
+            <RouterLink
+              :to="{ name: 'assessment-edit', params: { assessmentId: item.id } }"
+              class="pm-btn small"
+            >
+              Edit
+            </RouterLink>
+            <RouterLink
+              :to="{ name: 'assessment-proctor', params: { assessmentId: item.id } }"
+              class="pm-btn small"
+            >
+              Proctor
+            </RouterLink>
+            <RouterLink
+              :to="{ name: 'assessment-speed-grader', params: { assessmentId: item.id } }"
+              class="pm-btn small"
+            >
+              Speed Grader
+            </RouterLink>
+            <RouterLink
+              :to="{ name: 'student-grader-entry', params: { assessmentId: item.id } }"
+              class="pm-btn small"
+            >
+              Student Grader
+            </RouterLink>
+            <RouterLink
+              :to="{ name: 'assessment-analytics', params: { assessmentId: item.id } }"
+              class="pm-btn small"
+            >
+              Analytics
+            </RouterLink>
+          </template>
           <RouterLink
             :to="{ name: 'assessment-session', params: { assessmentId: item.id } }"
-            class="action-btn primary"
+            class="pm-btn primary small"
           >
-          <span v-if="isAdmin">Preview</span>
-          <span v-else>Start</span>
+            {{ isAdmin ? 'Preview' : 'Start' }}
           </RouterLink>
         </div>
       </li>
@@ -100,18 +134,37 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.assessments-shell {
-  max-width: 48rem;
-  margin: 0 auto;
-  padding: 1.5rem 1rem 3rem;
+.view-header {
   display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
 }
 
-.assessments-header h1 {
+.header-left,
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.view-header h1 {
   margin: 0;
-  font-size: 1.6rem;
+  font-size: 1.5rem;
+}
+
+.empty-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.empty-banner p {
+  margin: 0;
 }
 
 .assessment-list {
@@ -127,66 +180,32 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 1rem;
-  padding: 1.15rem 1.25rem;
-  border: 1px solid rgba(0, 229, 255, 0.25);
-  border-radius: 8px;
 }
 
 .assessment-title {
-  margin: 0 0 0.3rem;
+  margin: 0 0 0.25rem;
   font-size: 1.1rem;
 }
 
 .assessment-details {
   margin: 0;
   font-size: 0.85rem;
-  opacity: 0.78;
   display: flex;
   align-items: center;
   gap: 0.45rem;
 }
 
-.badge {
-  padding: 0.1rem 0.45rem;
-  border: 1px solid rgba(255, 183, 77, 0.6);
-  border-radius: 4px;
-  font-size: 0.75rem;
-  color: #ffb74d;
-}
-
-.action-btn {
-  padding: 0.55rem 1.1rem;
-  border: 1px solid rgba(0, 229, 255, 0.4);
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  text-decoration: none;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.action-btn.primary {
-  background: #00e5ff;
-  color: #0a0f14;
-  border-color: #00e5ff;
-  font-weight: 600;
-}
-
-.state-banner {
-  padding: 1rem;
-  border-radius: 6px;
-  border: 1px solid rgba(0, 229, 255, 0.3);
-}
-
-.state-banner.error {
-  border-color: #ff5252;
-  color: #ff8a80;
-}
-
 .card-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+a.pm-btn {
+  text-decoration: none;
+  display: inline-block;
 }
 </style>

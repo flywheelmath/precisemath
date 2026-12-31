@@ -43,10 +43,10 @@ function selectChoice(choiceId: string): void {
       />
       <label
         :for="`mc-${item.assessment_item_id ?? item.id}-${choice.id}`"
+        :key="`mc-${item.assessment_item_id ?? item.id}-${choice.id}-${locale}`"
+        v-katex="localizeContent(choice.label ?? choice.text, locale)"
         class="pm-choice-label"
-      >
-        {{ localizeContent(choice.label ?? choice.text, locale) }}
-      </label>
+      />
     </div>
   </fieldset>
 </template>
