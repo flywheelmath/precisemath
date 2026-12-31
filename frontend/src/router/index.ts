@@ -35,6 +35,11 @@ const router = createRouter({
       meta: { title: 'Assessment — PreciseMath' },
     },
     {
+      path: '/teacher/assignments',
+      name: 'assignments',
+      component: () => import('@/views/teacher/AssignmentsView.vue'),
+    },
+    {
       path: '/practice',
       name: 'practice',
       component: () => import('@/views/PracticeView.vue'),
@@ -72,6 +77,18 @@ const router = createRouter({
       name: 'sections',
       component: () => import('@/views/teacher/SectionsView.vue'),
       meta: { requiresAuth: true, title: 'Sections — PreciseMath' },
+    },
+    {
+      path: '/teacher/sections/new',
+      name: 'section-create',
+      component: () => import('@/views/teacher/SectionFormView.vue'),
+      meta: { requiresAuth: true, title: 'New Section — PreciseMath' },
+    },
+    {
+      path: '/teacher/sections/:sectionId/edit',
+      name: 'section-edit',
+      component: () => import('@/views/teacher/SectionFormView.vue'),
+      meta: { requiresAuth: true, title: 'Edit Section — PreciseMath' },
     },
     {
       path: '/teacher/roster',

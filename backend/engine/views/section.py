@@ -1,3 +1,5 @@
+import uuid
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
@@ -7,6 +9,8 @@ from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 
 from ..models import Assessment, Assignment, Enrollment, Player, Section
+
+User = get_user_model()
 
 
 def _accessible_sections_qs(request):
@@ -89,51 +93,123 @@ def sync_sections_view(request):
     )
 
 
-@api_view(["GET"])
+def _sync_section_hashes(section: Section, identifier_hashes: list[str]) -> list[dict]:
+    """Create/fetch zero-knowledge User+Player rows by hash and sync enrollments."""
+    clean_hashes = list(dict.fromkeys(h.strip() for h in identifier_hashes if h and str(h).strip()))
+    active_player_ids = set()
+    students_out = []
+
+    for h in clean_hashes:
+        user, _ = User.objects.get_or_create(
+            identifier_hash=h,
+            defaults={"username": h},
+        )
+        player, _ = Player.objects.get_or_create(user=user)
+        Enrollment.objects.update_or_create(
+            section=section,
+            player=player,
+            defaults={"is_active": True},
+        )
+        active_player_ids.add(player.id)
+        students_out.append(
+            {
+                "player_id": str(player.id),
+                "pseudonym": getattr(player, "pseudonym", ""),
+                "identifier_hash": h,
+            }
+        )
+
+    section.enrollments.exclude(player_id__in=active_player_ids).update(is_active=False)
+    return students_out
+
+
+@api_view(["GET", "POST"])
 @permission_classes([IsAdminUser])
 def sections_list_view(request):
-    sections = (
-        _accessible_sections_qs(request)
-        .annotate(
-            enrollment_count=Count(
-                "enrollments", filter=Q(enrollments__is_active=True), distinct=True
-            ),
-            assignment_count=Count(
-                "assignments", filter=Q(assignments__is_open=True), distinct=True
-            ),
+    if request.method == "GET":
+        sections = (
+            _accessible_sections_qs(request)
+            .annotate(
+                enrollment_count=Count(
+                    "enrollments", filter=Q(enrollments__is_active=True), distinct=True
+                ),
+                assignment_count=Count(
+                    "assignments", filter=Q(assignments__is_open=True), distinct=True
+                ),
+            )
+            .order_by("external_id")
         )
-        .order_by("external_id")
-    )
+        return Response(
+            [
+                {
+                    "id": str(s.id),
+                    "section_id": s.external_id,
+                    "name": s.name,
+                    "teacher_ids": [str(t.id) for t in s.teachers.all()],
+                    "enrollment_count": s.enrollment_count,
+                    "assignment_count": s.assignment_count,
+                }
+                for s in sections
+            ]
+        )
+
+    name = str(request.data.get("name") or "").strip()
+    if not name:
+        return Response(
+            {"detail": "Section name is required."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    external_id = str(request.data.get("section_id") or "").strip() or f"sec-{uuid.uuid4().hex[:8]}"
+    identifier_hashes = request.data.get("identifier_hashes") or []
+
+    with transaction.atomic():
+        section = Section.objects.create(
+            external_id=external_id,
+            name=name,
+            is_active=True,
+        )
+        teacher_player = getattr(request.user, "player", None)
+        if teacher_player:
+            section.teachers.add(teacher_player)
+
+        students = _sync_section_hashes(section, identifier_hashes)
+
     return Response(
-        [
-            {
-                "id": str(s.id),
-                "section_id": s.external_id,
-                "name": s.name,
-                "teacher_ids": [str(t.id) for t in s.teachers.all()],
-                "enrollment_count": s.enrollment_count,
-                "assignment_count": s.assignment_count,
-            }
-            for s in sections
-        ]
+        {
+            "id": str(section.id),
+            "section_id": section.external_id,
+            "name": section.name,
+            "teacher_ids": [str(t.id) for t in section.teachers.all()],
+            "students": students,
+        },
+        status=status.HTTP_201_CREATED,
     )
 
 
-@api_view(["GET", "PATCH"])
+@api_view(["GET", "PATCH", "DELETE"])
 @permission_classes([IsAdminUser])
 def section_detail_view(request, section_id):
     section = get_object_or_404(_accessible_sections_qs(request), id=section_id)
 
+    if request.method == "DELETE":
+        section.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
     if request.method == "PATCH":
-        if "name" in request.data:
-            section.name = str(request.data["name"]).strip()
-        if "teacher_ids" in request.data:
-            section.teachers.set(
-                Player.objects.filter(id__in=request.data["teacher_ids"])
-            )
-        if "is_active" in request.data:
-            section.is_active = bool(request.data["is_active"])
-        section.save()
+        with transaction.atomic():
+            if "name" in request.data:
+                section.name = str(request.data["name"]).strip()
+            if "teacher_ids" in request.data:
+                section.teachers.set(
+                    Player.objects.filter(id__in=request.data["teacher_ids"])
+                )
+            if "is_active" in request.data:
+                section.is_active = bool(request.data["is_active"])
+            section.save()
+
+            if "identifier_hashes" in request.data:
+                _sync_section_hashes(section, request.data["identifier_hashes"] or [])
 
     enrollments = (
         section.enrollments.filter(is_active=True)
@@ -150,6 +226,7 @@ def section_detail_view(request, section_id):
                 {
                     "player_id": str(e.player_id),
                     "pseudonym": e.player.pseudonym,
+                    "identifier_hash": getattr(e.player.user, "identifier_hash", ""),
                 }
                 for e in enrollments
             ],

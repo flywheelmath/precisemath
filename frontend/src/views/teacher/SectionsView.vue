@@ -1,263 +1,209 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import {
-  sectionsApi,
-  type SectionDetailDTO,
-  type SectionSummaryDTO,
-} from '@/services/sectionsApi';
+import { useRouter } from 'vue-router';
+import { sectionsApi, type SectionSummaryDTO } from '@/services/sectionsApi';
 import { useCrosswalkStore } from '@/stores/crosswalk';
 
-const crosswalk = useCrosswalkStore();
+const crosswalkStore = useCrosswalkStore();
+const router = useRouter();
 
 const sections = ref<SectionSummaryDTO[]>([]);
-const selectedSection = ref<SectionDetailDTO | null>(null);
-const loading = ref(true);
-const syncing = ref(false);
-const errorMsg = ref('');
-const statusMsg = ref('');
-const missingIds = ref<string[]>([]);
+const loading = ref(false);
+const error = ref('');
 
-async function loadSections(): Promise<void> {
+// Delete confirmation modal state
+const sectionToDelete = ref<SectionSummaryDTO | null>(null);
+const deleteConfirmText = ref('');
+const deleting = ref(false);
+
+function hasLocalRoster(sectionId: string): boolean {
+  return crosswalkStore.getRowsForSection(sectionId).length > 0;
+}
+
+function downloadRoster(section: SectionSummaryDTO): void {
+  crosswalkStore.downloadSectionCsv(section.id, {
+    name: section.name,
+  });
+}
+
+async function fetchSections(): Promise<void> {
   loading.value = true;
-  errorMsg.value = '';
+  error.value = '';
   try {
     sections.value = await sectionsApi.list();
   } catch (err: any) {
-    errorMsg.value = err?.response?.data?.detail ?? 'Could not load sections.';
+    console.error('fetchSections failed:', err);
+    error.value =
+      err?.response?.data?.detail ?? err?.message ?? 'Failed to load sections.';
   } finally {
     loading.value = false;
   }
 }
 
-async function openSection(sectionId: string): Promise<void> {
-  errorMsg.value = '';
-  try {
-    selectedSection.value = await sectionsApi.get(sectionId);
-  } catch (err: any) {
-    errorMsg.value = err?.response?.data?.detail ?? 'Could not load section roster.';
-  }
+function openDeleteModal(section: SectionSummaryDTO): void {
+  sectionToDelete.value = section;
+  deleteConfirmText.value = '';
 }
 
-async function onCsvSelected(event: Event): Promise<void> {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file) return;
+function closeDeleteModal(): void {
+  sectionToDelete.value = null;
+  deleteConfirmText.value = '';
+}
 
-  errorMsg.value = '';
-  statusMsg.value = '';
-  missingIds.value = [];
-  syncing.value = true;
-
+async function confirmDelete(): Promise<void> {
+  if (!sectionToDelete.value || deleteConfirmText.value !== 'DELETE SECTION') return;
+  deleting.value = true;
+  error.value = '';
   try {
-    const text = await file.text();
-    const payload = crosswalk.importMasterCsv(text);
-    const res = await sectionsApi.sync(payload);
-    statusMsg.value = `Synced ${res.synced.length} section(s). Crosswalk cached locally (${crosswalk.loadedCount} players).`;
-    missingIds.value = res.missing_player_ids;
-    await loadSections();
-    if (selectedSection.value) {
-      await openSection(selectedSection.value.id);
-    }
+    const id = sectionToDelete.value.id;
+    await sectionsApi.remove(id);
+    crosswalkStore.removeSection(id);
+    sections.value = sections.value.filter((s) => s.id !== id);
+    closeDeleteModal();
   } catch (err: any) {
-    errorMsg.value =
-      err?.response?.data?.detail ??
-      (err instanceof Error ? err.message : 'CSV sync failed.');
+    console.error('confirmDelete failed:', err);
+    error.value =
+      err?.response?.data?.detail ?? err?.message ?? 'Failed to delete section.';
   } finally {
-    syncing.value = false;
-    input.value = '';
+    deleting.value = false;
   }
 }
 
-onMounted(() => {
-  void loadSections();
-});
+onMounted(fetchSections);
 </script>
 
 <template>
-  <main class="pm-shell narrow">
-    <header class="view-header">
-      <div class="header-left">
-        <RouterLink :to="{ name: 'assessments' }" class="pm-btn small">
-          Assessments
-        </RouterLink>
-        <RouterLink :to="{ name: 'roster-hasher' }" class="pm-btn small">
-          Roster Hasher
-        </RouterLink>
-        <h1>Sections</h1>
-      </div>
-
-      <div class="header-actions">
-        <label class="pm-btn primary small file-btn">
-          {{ syncing ? 'Syncing…' : 'Sync Master CSV' }}
-          <input
-            type="file"
-            accept=".csv,text/csv"
-            :disabled="syncing"
-            @change="onCsvSelected"
-          />
-        </label>
-        <button
-          v-if="crosswalk.loadedCount > 0"
-          type="button"
-          class="pm-btn small"
-          @click="crosswalk.clearCrosswalk()"
-        >
-          Clear Local CSV ({{ crosswalk.loadedCount }})
-        </button>
-      </div>
+  <main class="pm-shell">
+    <header class="pm-row-between">
+      <h1>Sections</h1>
+      <button
+        type="button"
+        class="pm-btn primary"
+        @click="router.push({ name: 'section-create' })"
+      >
+        + New Section
+      </button>
     </header>
 
-    <p v-if="statusMsg" class="pm-banner">{{ statusMsg }}</p>
-    <p v-if="errorMsg" class="pm-banner error">{{ errorMsg }}</p>
-
-    <div v-if="missingIds.length > 0" class="pm-banner">
-      <strong>{{ missingIds.length }} player ID(s) not yet in database:</strong>
-      <code class="missing-list">{{ missingIds.join(', ') }}</code>
-    </div>
-
+    <p v-if="error" class="pm-msg error">{{ error }}</p>
     <div v-if="loading" class="pm-banner">Loading sections…</div>
-    <div v-else-if="sections.length === 0" class="pm-banner">
-      No sections yet. Upload a master CSV (<code>sid, player_id, section_id, teacher</code>) to populate rosters.
-    </div>
 
-    <div v-else class="sections-grid">
-      <ul class="section-list">
-        <li
-          v-for="sec in sections"
-          :key="sec.id"
-          class="pm-card section-card"
-          :class="{ active: selectedSection?.id === sec.id }"
-          @click="openSection(sec.id)"
-        >
-          <div>
-            <strong>{{ sec.name || sec.section_id }}</strong>
-            <p class="pm-muted meta">
-              <code>{{ sec.section_id }}</code>
-              · {{ sec.enrollment_count }} students
-              · {{ sec.assignment_count }} open
-            </p>
+    <p v-else-if="sections.length === 0" class="pm-muted">
+      No sections yet. Click <strong>+ New Section</strong> to create one.
+    </p>
+
+    <ul v-else class="section-list">
+      <li v-for="section in sections" :key="section.id" class="pm-panel pm-row-between">
+        <div>
+          <strong>{{ section.name }}</strong>
+          <div class="pm-muted">
+            <span v-if="section.enrollment_count != null">
+              {{ section.enrollment_count }} students
+            </span>
+            <span v-if="section.assignment_count != null">
+              · {{ section.assignment_count }} open assignments
+            </span>
           </div>
-          <span class="pm-badge">{{ sec.teacher_ids.length }} teacher(s)</span>
-        </li>
-      </ul>
+        </div>
 
-      <section v-if="selectedSection" class="pm-card roster-panel">
-        <header class="roster-header">
-          <div>
-            <h2>{{ selectedSection.name || selectedSection.section_id }}</h2>
-            <p class="pm-muted meta">
-              <code>{{ selectedSection.section_id }}</code>
-              · {{ selectedSection.students.length }} active students
-            </p>
-          </div>
-        </header>
+        <div class="pm-row">
+          <button
+            v-if="hasLocalRoster(section.id)"
+            type="button"
+            class="pm-btn small"
+            @click="downloadRoster(section)"
+          >
+            Download roster CSV
+          </button>
+          <button
+            type="button"
+            class="pm-btn small"
+            @click="router.push({ name: 'section-edit', params: { sectionId: section.id } })"
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            class="pm-btn small danger"
+            @click="openDeleteModal(section)"
+          >
+            Delete
+          </button>
+        </div>
+      </li>
+    </ul>
 
-        <ul v-if="selectedSection.students.length > 0" class="roster-list">
-          <li v-for="student in selectedSection.students" :key="student.player_id" class="roster-row">
-            <span>{{ crosswalk.resolveName(student.player_id, student.pseudonym) }}</span>
-            <code class="pm-muted">{{ student.pseudonym }}</code>
-          </li>
-        </ul>
-        <p v-else class="pm-muted">No active students enrolled in this section.</p>
-      </section>
+    <div v-if="sectionToDelete" class="modal-backdrop">
+      <div class="pm-panel modal-card">
+        <h2>Delete Section?</h2>
+        <p class="pm-msg error">
+          This permanently deletes <strong>{{ sectionToDelete.name }}</strong>, its roster
+          enrollments, and its local crosswalk from this browser. This cannot be undone.
+        </p>
+
+        <label class="pm-field">
+          <span>Type <code>DELETE SECTION</code> to confirm</span>
+          <input
+            v-model="deleteConfirmText"
+            class="pm-input"
+            type="text"
+            placeholder="DELETE SECTION"
+            autocomplete="off"
+          />
+        </label>
+
+        <div class="pm-row">
+          <button type="button" class="pm-btn" :disabled="deleting" @click="closeDeleteModal">
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="pm-btn danger"
+            :disabled="deleting || deleteConfirmText !== 'DELETE SECTION'"
+            @click="confirmDelete"
+          >
+            {{ deleting ? 'Deleting…' : 'Permanently Delete Section' }}
+          </button>
+        </div>
+      </div>
     </div>
   </main>
 </template>
 
 <style scoped>
-.view-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-}
-
-.header-left,
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.view-header h1 {
-  margin: 0;
-  font-size: 1.5rem;
-}
-
-.file-btn input[type='file'] {
-  display: none;
-}
-
-.missing-list {
-  display: block;
-  margin-top: 0.35rem;
-  font-size: 0.8rem;
-  word-break: break-all;
-}
-
-.sections-grid {
-  display: grid;
-  grid-template-columns: minmax(16rem, 1fr) minmax(18rem, 1.4fr);
-  gap: 1rem;
-  align-items: start;
-}
-
-@media (max-width: 720px) {
-  .sections-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 .section-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
-}
-
-.section-card {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
   gap: 0.75rem;
-  cursor: pointer;
 }
 
-.section-card.active {
-  border-color: var(--pm-accent);
-  background: var(--pm-accent-soft);
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  z-index: 50;
 }
 
-.meta {
-  margin: 0.25rem 0 0;
-  font-size: 0.85rem;
+.modal-card {
+  width: min(100%, 30rem);
+  background: #ffffff;
+  color: #111827;
+  border: 1px solid #d1d5db;
+  border-radius: 0.75rem;
+  padding: 1.5rem;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
 }
 
-.roster-header h2 {
-  margin: 0;
-  font-size: 1.15rem;
-}
-
-.roster-list {
-  list-style: none;
-  margin: 0.75rem 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.roster-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.4rem 0.5rem;
-  border: 1px solid var(--pm-border-subtle);
-  border-radius: var(--pm-radius);
-  font-size: 0.9rem;
+.modal-card code {
+  background: #f3f4f6;
+  color: #111827;
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.25rem;
 }
 </style>

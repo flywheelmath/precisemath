@@ -35,6 +35,7 @@ export interface SectionDetailDTO {
   students: Array<{
     player_id: string;
     pseudonym: string;
+    identifier_hash?: string;
   }>;
 }
 
@@ -76,6 +77,21 @@ export const sectionsApi = {
       payload,
     );
     return data;
+  },
+
+  async create(payload: {
+    section_id?: string;
+    name: string;
+    term?: string;
+    period?: string;
+    identifier_hashes?: string[];
+  }): Promise<SectionDetailDTO> {
+    const { data } = await api.post<SectionDetailDTO>('/engine/sections/', payload);
+    return data;
+  },
+
+  async remove(sectionId: string): Promise<void> {
+    await api.delete(`/engine/sections/${sectionId}/`);
   },
 };
 

@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 import type { SectionSyncEntry } from '@/services/sectionsApi';
+import { hashIdentifier } from '@/utils/hashIdentifier';
 
 const STORAGE_KEY = 'pm_roster_crosswalk_v1';
 
@@ -14,7 +15,11 @@ export interface CrosswalkRow {
 
 export interface CrosswalkEntry {
   sid: string;
+  first_name?: string;
+  last_name?: string;
   display_name?: string;
+  email?: string;
+  identifier_hash?: string;
   section_ids: string[];
   teacher_ids: string[];
 }
@@ -180,12 +185,159 @@ export const useCrosswalkStore = defineStore('crosswalk', () => {
     return byPlayerId.value[playerId]?.sid ?? null;
   }
 
+
+  function upsertSectionRows(
+    sectionId: string,
+    teacherId: string,
+    rows: Array<{
+      player_id: string;
+      identifier_hash?: string;
+      email?: string;
+      sid?: string;
+      first_name?: string;
+      last_name?: string;
+      display_name?: string;
+    }>,
+  ): void {
+    const nextMap: Record<string, CrosswalkEntry> = { ...byPlayerId.value };
+
+    for (const row of rows) {
+      const existing: CrosswalkEntry = nextMap[row.player_id] ?? {
+        sid: row.sid ?? '',
+        first_name: row.first_name,
+        last_name: row.last_name,
+        display_name: row.display_name,
+        email: row.email,
+        identifier_hash: row.identifier_hash,
+        section_ids: [],
+        teacher_ids: [],
+      };
+      if (row.sid) existing.sid = row.sid;
+      if (row.first_name !== undefined) existing.first_name = row.first_name;
+      if (row.last_name !== undefined) existing.last_name = row.last_name;
+      if (row.display_name) existing.display_name = row.display_name;
+      if (row.email) existing.email = row.email;
+      if (row.identifier_hash) existing.identifier_hash = row.identifier_hash;
+      if (!existing.section_ids.includes(sectionId)) {
+        existing.section_ids.push(sectionId);
+      }
+      if (teacherId && !existing.teacher_ids.includes(teacherId)) {
+        existing.teacher_ids.push(teacherId);
+      }
+      nextMap[row.player_id] = existing;
+    }
+
+    byPlayerId.value = nextMap;
+    persist();
+  }
+
+  function removeSection(sectionId: string): void {
+    const nextMap: Record<string, CrosswalkEntry> = {};
+    for (const [playerId, entry] of Object.entries(byPlayerId.value)) {
+      const remaining = entry.section_ids.filter((id) => id !== sectionId);
+      if (remaining.length > 0) {
+        nextMap[playerId] = { ...entry, section_ids: remaining };
+      }
+    }
+    byPlayerId.value = nextMap;
+    persist();
+  }
+
+  function getRowsForSection(sectionId: string): Array<CrosswalkEntry & { player_id: string }> {
+    return Object.entries(byPlayerId.value)
+      .filter(([, entry]) => entry.section_ids.includes(sectionId))
+      .map(([player_id, entry]) => ({ player_id, ...entry }));
+  }
+
+  function downloadSectionCsv(
+    sectionId: string,
+    metadata: { name: string; term?: string; period?: string },
+  ): void {
+    const esc = (v: string | undefined) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const header = [
+      'section_id',
+      'section_name',
+      'term',
+      'period',
+      'player_id',
+      'identifier_hash',
+      'sid',
+      'email',
+      'display_name',
+      'first_name',
+      'last_name'
+    ].join(',');
+
+    const body = getRowsForSection(sectionId).map((r) =>
+      [
+        esc(sectionId),
+        esc(metadata.name),
+        esc(metadata.term),
+        esc(metadata.period),
+        esc(r.player_id),
+        esc(r.identifier_hash),
+        esc(r.sid),
+        esc(r.email),
+        esc(r.display_name),
+        esc(r.first_name),
+        esc(r.last_name),
+      ].join(','),
+    );
+
+    const blob = new Blob([[header, ...body].join('\n')], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const slug = metadata.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    a.href = url;
+    a.download = `section-${slug || sectionId}-crosswalk.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  interface HashedStudentRow {
+    identifier_hash: string;
+    email: string;
+    display_name: string;
+  }
+  
+  async function parseAndHashCsv(
+    csvText: string,
+    saltValue: string,
+  ): Promise<HashedStudentRow[]> {
+    const lines = csvText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+  
+    const out: HashedStudentRow[] = [];
+    for (const line of lines) {
+      const [rawEmail, ...rest] = line.split(',');
+      const email = (rawEmail ?? '').trim();
+      const display_name = rest.join(',').trim();
+  
+      if (!email || email.toLowerCase() === 'email') continue;
+      const identifier_hash = await hashIdentifier(email, saltValue);
+      out.push({ identifier_hash, email, display_name });
+    }
+    return out;
+  }
+
   return {
     byPlayerId,
     loadedCount,
     importMasterCsv,
+    upsertSectionRows,
+    removeSection,
+    getRowsForSection,
+    downloadSectionCsv,
     clearCrosswalk,
     resolveName,
     resolveSid,
+    parseAndHashCsv,
   };
 });
