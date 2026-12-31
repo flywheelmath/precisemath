@@ -1,4 +1,4 @@
-<!-- src/components/builder/ItemEditorPanel.vue -->
+<!-- src/components/items/ItemEditorPanel.vue -->
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
 import {
@@ -10,6 +10,7 @@ import {
   type TopicTreeNode,
 } from '@/services/itemsApi';
 import SkillTagPicker from '@/components/builder/SkillTagPicker.vue';
+import ItemPreviewModal, { type PreviewableItem } from '@/components/items/ItemPreviewModal.vue';
 
 interface ChoiceDraft {
   id: string;
@@ -42,6 +43,7 @@ const translating = ref(false);
 const showRawJson = ref(false);
 const errorMsg = ref('');
 const standardQuery = ref('');
+const showPreview = ref(false);
 
 const draft = reactive({
   stimulusEn: '',
@@ -70,6 +72,40 @@ const hasNumericType = computed(() =>
   draft.supportedInteractionTypes.includes('numerical')
 );
 
+const previewItem = computed<PreviewableItem>(() => {
+  const stimulus: Record<string, string> = {};
+  if (draft.stimulusEn.trim()) stimulus.en = draft.stimulusEn.trim();
+  if (draft.stimulusEs.trim()) stimulus.es = draft.stimulusEs.trim();
+
+  let options: PreviewableItem['options'] = [];
+  if (showRawJson.value) {
+    try {
+      const parsed = JSON.parse(draft.optionsJson || '[]');
+      if (Array.isArray(parsed)) options = parsed;
+    } catch {
+      options = [];
+    }
+  } else if (hasChoiceType.value) {
+    options = draft.choices
+      .filter((c) => c.en.trim() || c.es.trim())
+      .map((c) => ({
+        id: c.id,
+        text: { en: c.en.trim(), es: c.es.trim() },
+      }));
+  }
+
+  return {
+    id: props.item && !props.isClone ? props.item.id : 'draft-preview',
+    interaction_type: draft.supportedInteractionTypes[0] || 'mc',
+    stimulus: Object.keys(stimulus).length > 0 ? stimulus : undefined,
+    prompt: {
+      en: draft.promptEn.trim(),
+      es: draft.promptEs.trim(),
+    },
+    options,
+  };
+});
+
 function makeDefaultChoices(): ChoiceDraft[] {
   return [
     { id: 'A', en: '', es: '', isCorrect: true },
@@ -81,6 +117,7 @@ function populateFromItem(source: ItemRecord | null): void {
   errorMsg.value = '';
   standardQuery.value = '';
   showRawJson.value = false;
+  showPreview.value = false;
 
   if (!source) {
     draft.stimulusEn = '';
@@ -296,6 +333,9 @@ async function handleSave(): Promise<void> {
         <button type="button" class="pm-btn small" @click="emit('cancel')">
           Search for Existing Items
         </button>
+        <button type="button" class="pm-btn small" @click="showPreview = true">
+          Preview
+        </button>
         <button
           type="button"
           class="pm-btn primary small"
@@ -456,6 +496,12 @@ async function handleSave(): Promise<void> {
         @tree-updated="emit('tree-updated')"
       />
     </div>
+
+    <ItemPreviewModal
+      :open="showPreview"
+      :item="previewItem"
+      @close="showPreview = false"
+    />
   </section>
 </template>
 
